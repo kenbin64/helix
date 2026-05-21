@@ -211,6 +211,98 @@ impl Registry {
     }
 }
 
+/// Connectivity level for one axis neighborhood between two coupled surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AxisConnectivity {
+    /// No effective connection on this axis.
+    None,
+    /// Exactly one shared line on this axis.
+    SingleLine,
+    /// Side neighborhoods are fully connected on this axis.
+    Full,
+}
+
+/// Quarter-turn phase relation used by the circuit lock/key gate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PhaseRelation {
+    /// One surface is quarter-turned and out of phase with the other (`open`).
+    QuarterTurnOutOfPhase,
+    /// One surface is quarter-turned and in phase with the other (`locked`).
+    QuarterTurnInPhase,
+}
+
+/// Gate state for coupled manifold surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GateState {
+    /// Flow denied.
+    Open,
+    /// Flow admitted.
+    Locked,
+}
+
+/// Primitive operations admissible under a given circuit topology.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CircuitOp {
+    /// `+`
+    Add,
+    /// `-`
+    Subtract,
+    /// `*`
+    Multiply,
+    /// `/`
+    Divide,
+}
+
+/// Result of evaluating two coupled manifold surfaces as a logic circuit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CircuitEvaluation {
+    /// Whether the gate is open or locked.
+    pub gate: GateState,
+    /// Operations admitted by current topology and phase.
+    pub ops: Vec<CircuitOp>,
+}
+
+/// Evaluate circuit flow rules for coupled surfaces.
+///
+/// Locked/open semantics follow doctrine v0.0.13+:
+///
+/// - Quarter-turn out-of-phase => gate open (no flow)
+/// - Quarter-turn in-phase => gate locked (flow may occur)
+/// - No face connection => open regardless of axis topology
+/// - Single-line x-only coupling => additive flow (`+`, `-`) only
+/// - Full-x or full-y side coupling => multiplicative flow (`*`, `/`)
+#[must_use]
+pub fn evaluate_circuit_topology(
+    x_connectivity: AxisConnectivity,
+    y_connectivity: AxisConnectivity,
+    faces_connected: bool,
+    phase: PhaseRelation,
+) -> CircuitEvaluation {
+    if !faces_connected || phase == PhaseRelation::QuarterTurnOutOfPhase {
+        return CircuitEvaluation {
+            gate: GateState::Open,
+            ops: Vec::new(),
+        };
+    }
+
+    let mut ops = Vec::new();
+
+    if x_connectivity == AxisConnectivity::SingleLine && y_connectivity == AxisConnectivity::None {
+        ops.push(CircuitOp::Add);
+        ops.push(CircuitOp::Subtract);
+    }
+
+    if x_connectivity == AxisConnectivity::Full || y_connectivity == AxisConnectivity::Full {
+        ops.push(CircuitOp::Multiply);
+        ops.push(CircuitOp::Divide);
+    }
+
+    CircuitEvaluation {
+        gate: GateState::Locked,
+        ops,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,5 +358,100 @@ mod tests {
         let z1 = step(Coord(2.0), Coord(3.0), Surface::Relation); // 6
         let z2 = step(z1, Coord(5.0), Surface::Relation); // 30
         assert_eq!(z2, Coord(30.0));
+    }
+
+    #[test]
+    fn circuit_opens_when_quarter_turn_out_of_phase() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::Full,
+            true,
+            PhaseRelation::QuarterTurnOutOfPhase,
+        );
+        assert_eq!(eval.gate, GateState::Open);
+        assert!(eval.ops.is_empty());
+    }
+
+    #[test]
+    fn circuit_locks_when_quarter_turn_in_phase() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(eval.gate, GateState::Locked);
+        assert_eq!(eval.ops, vec![CircuitOp::Multiply, CircuitOp::Divide]);
+    }
+
+    #[test]
+    fn single_line_x_only_allows_additive_flow() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::SingleLine,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(eval.gate, GateState::Locked);
+        assert_eq!(eval.ops, vec![CircuitOp::Add, CircuitOp::Subtract]);
+    }
+
+    #[test]
+    fn full_x_connectivity_is_multiplicative() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(eval.ops, vec![CircuitOp::Multiply, CircuitOp::Divide]);
+    }
+
+    #[test]
+    fn full_y_connectivity_is_multiplicative() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::None,
+            AxisConnectivity::Full,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(eval.ops, vec![CircuitOp::Multiply, CircuitOp::Divide]);
+    }
+
+    #[test]
+    fn no_face_connection_is_open_even_if_axes_are_full() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::Full,
+            false,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(eval.gate, GateState::Open);
+        assert!(eval.ops.is_empty());
+    }
+
+    #[test]
+    fn falsification_single_line_x_has_no_multiplication() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::SingleLine,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert!(!eval.ops.contains(&CircuitOp::Multiply));
+        assert!(!eval.ops.contains(&CircuitOp::Divide));
+    }
+
+    #[test]
+    fn falsification_out_of_phase_denies_addition_too() {
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::SingleLine,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnOutOfPhase,
+        );
+        assert_eq!(eval.gate, GateState::Open);
+        assert!(!eval.ops.contains(&CircuitOp::Add));
+        assert!(!eval.ops.contains(&CircuitOp::Subtract));
     }
 }

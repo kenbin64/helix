@@ -292,3 +292,7 @@ Admission states:
 - **Hypothesis** — proposed, not yet proven; not allowed into doctrine or defaults.
 - **Proven** — proof package complete; admissible.
 - **Regressed** — previously proven claim that fails new evidence; automatically demoted to hypothesis until re-proven.
+
+Current promoted proof packages:
+
+- `circuit_topology_lock_unlock_v1` — see `decisions/0004-circuit-topology-proof.md`.

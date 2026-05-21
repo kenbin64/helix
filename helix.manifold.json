@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.13",
+    "version": "0.0.14",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology hypothesis (lock/unlock flow) registered; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -99,7 +99,8 @@
       "regressed"
     ],
     "hundred_percent_definition": "100% means full gate compliance for every admitted claim, not metaphysical certainty",
-    "registered_hypotheses": [
+    "registered_hypotheses": [],
+    "proven_claims": [
       "circuit_topology_lock_unlock_v1"
     ],
     "derives_from": [
@@ -110,7 +111,7 @@
   },
   "circuit_topology_semantics": {
     "reference": "GOVERNANCE.md §14 circuit topology rule set",
-    "status": "hypothesis_pending_proof",
+    "status": "proven",
     "surface_scope": "z = x · y² paired surfaces with declared vantage and phase relation",
     "rules": {
       "single_line_x_connection": {
@@ -151,6 +152,15 @@
       "reproducibility",
       "falsification"
     ],
+    "proof_artifacts": {
+      "derivation": "decisions/0004-circuit-topology-proof.md",
+      "executable_tests": "crates/helix-core/src/lib.rs (evaluate_circuit_topology and circuit tests)",
+      "reproducibility": "cd c:\\projects\\helix && cargo test -p helix-core",
+      "falsification_tests": [
+        "falsification_single_line_x_has_no_multiplication",
+        "falsification_out_of_phase_denies_addition_too"
+      ]
+    },
     "derives_from": [
       "§10",
       "§14",
