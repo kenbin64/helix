@@ -75,11 +75,12 @@ fn run() -> Result<(), String> {
                 .ok_or_else(|| "missing <handle> for connect-bluesky".to_string())?;
             let opts = parse_common_flags(args.collect())?;
             let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
-            let adapter = BlueskyAdapter;
+            let adapter = BlueskyAdapter::new(opts.app_password.clone());
             let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
             let payload = format!(
-                "event=social_connect platform=bluesky handle={} scopes={} connected_at_ms={}",
+                "event=social_connect platform=bluesky handle={} did={} scopes={} connected_at_ms={}",
                 account.handle,
+                account.did.clone().unwrap_or_else(|| "unknown".to_string()),
                 account.scopes.join(","),
                 account.connected_at_ms
             );
@@ -98,21 +99,63 @@ fn run() -> Result<(), String> {
                 .ok_or_else(|| "missing <text> for publish-bluesky".to_string())?;
             let opts = parse_common_flags(args.collect())?;
             let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
-            let adapter = BlueskyAdapter;
-            let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
-            let receipt = adapter
-                .publish(
-                    &account,
-                    &PublishRequest {
-                        text: text.clone(),
-                        media_refs: vec![],
-                    },
+            let adapter = BlueskyAdapter::new(opts.app_password.clone());
+            let queued_id = format!("queued-{}", now_ms());
+            let queued_payload = format!(
+                "event=social_publish_queued platform=bluesky handle={} queued_id={} text={}",
+                handle, queued_id, text
+            );
+            let _ = ledger
+                .ingest_text(
+                    format!("social://bluesky/publish/{}/{}", handle, queued_id),
+                    queued_payload,
                 )
                 .map_err(|e| e.to_string())?;
 
+            let account = match adapter.connect(&handle) {
+                Ok(a) => a,
+                Err(err) => {
+                    let fail_payload = format!(
+                        "event=social_publish_failed platform=bluesky handle={} queued_id={} error={}",
+                        handle, queued_id, sanitize_text(&err.to_string())
+                    );
+                    let _ = ledger
+                        .ingest_text(
+                            format!("social://bluesky/publish/{}/failed-{}", handle, queued_id),
+                            fail_payload,
+                        )
+                        .map_err(|e| e.to_string())?;
+                    return Err(err.to_string());
+                }
+            };
+            let receipt = match adapter.publish(
+                &account,
+                &PublishRequest {
+                    text: text.clone(),
+                    media_refs: vec![],
+                },
+            ) {
+                Ok(receipt) => receipt,
+                Err(err) => {
+                    let fail_payload = format!(
+                        "event=social_publish_failed platform=bluesky handle={} queued_id={} error={}",
+                        handle,
+                        queued_id,
+                        sanitize_text(&err.to_string())
+                    );
+                    let _ = ledger
+                        .ingest_text(
+                            format!("social://bluesky/publish/{}/failed-{}", handle, queued_id),
+                            fail_payload,
+                        )
+                        .map_err(|e| e.to_string())?;
+                    return Err(err.to_string());
+                }
+            };
+
             let payload = format!(
-                "event=social_publish platform=bluesky handle={} post_id={} permalink={} text={}",
-                account.handle, receipt.post_id, receipt.permalink, text
+                "event=social_publish_sent platform=bluesky handle={} queued_id={} post_id={} permalink={} text={}",
+                account.handle, queued_id, receipt.post_id, receipt.permalink, text
             );
             let _ = ledger
                 .ingest_text(
@@ -177,6 +220,7 @@ struct CommonOptions {
     limit: usize,
     json: bool,
     owned: bool,
+    app_password: Option<String>,
 }
 
 fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
@@ -184,6 +228,7 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
     let mut limit: usize = 20;
     let mut json = false;
     let mut owned = false;
+    let mut app_password: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -209,17 +254,30 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
             "--owned" => {
                 owned = true;
             }
+            "--app-password" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    return Err("--app-password requires a value".to_string());
+                };
+                app_password = Some(v.to_string());
+            }
             flag => {
                 return Err(format!("unknown flag: {flag}"));
             }
         }
         i += 1;
     }
+
+    if app_password.is_none() {
+        app_password = env::var("BLUESKY_APP_PASSWORD").ok();
+    }
+
     Ok(CommonOptions {
         vault,
         limit,
         json,
         owned,
+        app_password,
     })
 }
 
@@ -261,15 +319,35 @@ fn print_help() {
     println!("  search <query> [--vault <dir>] [--limit <n>] [--json]");
     println!("  stats [--vault <dir>]");
     println!("  connect-bluesky <handle> [--vault <dir>]");
-    println!("  publish-bluesky <handle> <text> [--vault <dir>]");
+    println!("  publish-bluesky <handle> <text> [--vault <dir>] [--app-password <app_password>]");
     println!("  archive-bluesky <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]");
+    println!("\nBluesky auth:");
+    println!("  Set BLUESKY_APP_PASSWORD env var, or pass --app-password per command.");
     println!("\nExamples:");
     println!("  cargo run -p helix-shell -- ingest README.md");
     println!("  cargo run -p helix-shell -- ingest . --vault .helix");
     println!("  cargo run -p helix-shell -- search manifold --limit 5");
     println!("  cargo run -p helix-shell -- search manifold --limit 5 --json");
     println!("  cargo run -p helix-shell -- connect-bluesky ken.example --vault .helix-social");
+    println!("  $env:BLUESKY_APP_PASSWORD=\"your-app-password\"");
     println!("  cargo run -p helix-shell -- publish-bluesky ken.example \"hello manifold\" --vault .helix-social");
     println!("  cargo run -p helix-shell -- archive-bluesky ken.example p123 https://bsky.app/profile/ken.example/post/p123 \"my note\" --vault .helix-social");
     println!("  cargo run -p helix-shell -- archive-bluesky ken.example p124 https://bsky.app/profile/other/post/p124 \"lens note\" --vault .helix-social");
+}
+
+fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system time before unix epoch")
+        .as_millis()
+}
+
+fn sanitize_text(input: &str) -> String {
+    input
+        .chars()
+        .map(|c| if c.is_ascii_control() || c.is_whitespace() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join("_")
 }

@@ -1,0 +1,73 @@
+# HELIX AI Directive (Root Handoff)
+
+Purpose: This file is the first thing any new AI agent should read when opened in this folder.
+
+## Project Identity
+
+- Project: HELIX
+- Core equation: `z = x * y` (Relation), `z = x * y^2` (Form)
+- Product intent: local-first personal search and publish system
+- Current code status: local CLI + Bluesky auth/publish HTTP bridge are implemented and tested
+
+## Non-Negotiable Rules
+
+1. Local-first always. Write to local ledger first, then dispatch outward.
+2. Do not treat external platforms as source of truth.
+3. Archive ownership boundary:
+- Owned/authored data: archive payload locally.
+- Non-owned data: store lens/pointer + user note.
+4. Keep substrate boundaries clean. No direct cross-substrate coupling patterns.
+5. Make small, testable increments. Every claim must be validated by tests.
+
+## Current Implemented CLI
+
+- `ingest <path> [--vault <dir>]`
+- `search <query> [--vault <dir>] [--limit <n>] [--json]`
+- `stats [--vault <dir>]`
+- `connect-bluesky <handle> [--vault <dir>] [--app-password <app_password>]`
+- `publish-bluesky <handle> <text> [--vault <dir>] [--app-password <app_password>]`
+- `archive-bluesky <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
+
+Bluesky auth may also be provided through `BLUESKY_APP_PASSWORD`.
+
+## First Commands For Any New AI Session
+
+Run these from repo root:
+
+```powershell
+git status --short
+git log --oneline -n 8
+cargo test --workspace
+```
+
+Then run a smoke test:
+
+```powershell
+$env:BLUESKY_APP_PASSWORD="<your-app-password>"
+cargo run -p helix-shell -- connect-bluesky ken.example --vault .helix-social
+cargo run -p helix-shell -- publish-bluesky ken.example "hello manifold" --vault .helix-social
+cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limit 20
+```
+
+## Next Priority Work
+
+1. Add durable connection registry in ledger (tokens/cursors/expiry metadata).
+2. Implement Mastodon adapter with same contract shape.
+3. Add Bluesky refresh-token lifecycle and session renewal path.
+4. Keep README and architecture docs in sync with each increment.
+
+## Do Not Do
+
+- Do not add cloud/server dependency as source of truth.
+- Do not bypass local ledger write path.
+- Do not make broad refactors unrelated to the current task.
+
+## Completion Standard
+
+A task is complete only when:
+
+1. Code compiles.
+2. Tests pass.
+3. Behavior is smoke-tested through CLI.
+4. Docs updated if commands/flows changed.
+5. Commit created with clear message.

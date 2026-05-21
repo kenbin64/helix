@@ -49,9 +49,10 @@ Notes:
 - Recursive ingest skips common build/cache folders (`target`, `node_modules`, `.git`, `.helix*`, etc.).
 - Binary-like files are filtered out during ingest to keep search quality high.
 
-### Local social loop quickstart (Bluesky stub)
+### Local social loop quickstart (Bluesky auth + HTTP)
 
 ```powershell
+$env:BLUESKY_APP_PASSWORD="<your-app-password>"
 cargo run -p helix-shell -- connect-bluesky ken.example --vault .helix-social
 cargo run -p helix-shell -- publish-bluesky ken.example "hello manifold" --vault .helix-social
 cargo run -p helix-shell -- archive-bluesky ken.example p123 https://bsky.app/profile/ken.example/post/p123 "owned note" --owned --vault .helix-social
@@ -60,8 +61,8 @@ cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limi
 ```
 
 Expected behavior:
-- `connect-bluesky` records connection metadata locally.
-- `publish-bluesky` emits a deterministic local publish receipt + permalink.
+- `connect-bluesky` authenticates against Bluesky and records local connection metadata.
+- `publish-bluesky` records a local queued event first, then dispatches to Bluesky via HTTP and records sent/failed outcome.
 - `archive-bluesky --owned` stores authored records; default mode stores a lens record.
 - `search social://bluesky` finds social events via source URI matching.
 

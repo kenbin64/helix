@@ -3,12 +3,16 @@
 //! Outbound adapters. At v0.1: Bluesky + Mastodon. No others.
 //! See `decisions/0001-v01-scope.md` for the rejected scope-expansions.
 //!
-//! This crate currently provides contract types plus a local Bluesky adapter
-//! stub that can be exercised end-to-end before network APIs are wired.
+//! This crate provides contract types and real Bluesky HTTP integration.
 
 #![doc(html_root_url = "https://docs.rs/helix-publish/0.1.0")]
 
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use chrono::{SecondsFormat, Utc};
+use reqwest::blocking::Client;
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
+use serde::{Deserialize, Serialize};
 
 /// Supported outbound social platforms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +32,10 @@ pub struct ConnectedAccount {
 	pub handle: String,
 	/// Scope grant summary.
 	pub scopes: Vec<String>,
+	/// ATProto DID for this account.
+	pub did: Option<String>,
+	/// Session access token (not persisted by this crate).
+	pub access_jwt: Option<String>,
 	/// Milliseconds since unix epoch when connected.
 	pub connected_at_ms: u128,
 }
@@ -63,6 +71,10 @@ pub enum SocialError {
 	InvalidHandle,
 	/// Request body is empty or invalid.
 	InvalidRequest,
+	/// Required auth material is missing.
+	AuthRequired,
+	/// HTTP transport or API response failed.
+	Network(String),
 }
 
 impl std::fmt::Display for SocialError {
@@ -70,6 +82,8 @@ impl std::fmt::Display for SocialError {
 		match self {
 			Self::InvalidHandle => write!(f, "invalid social handle"),
 			Self::InvalidRequest => write!(f, "invalid social publish request"),
+			Self::AuthRequired => write!(f, "bluesky auth required (provide app password)"),
+			Self::Network(message) => write!(f, "social network error: {message}"),
 		}
 	}
 }
@@ -89,19 +103,72 @@ pub trait PublisherAdapter {
 	) -> Result<PublishReceipt, SocialError>;
 }
 
-/// Local Bluesky adapter stub for early end-to-end testing.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct BlueskyAdapter;
+/// Bluesky adapter backed by ATProto HTTP APIs.
+#[derive(Debug, Clone)]
+pub struct BlueskyAdapter {
+	service_base: String,
+	app_password: Option<String>,
+	http: Client,
+}
+
+impl Default for BlueskyAdapter {
+	fn default() -> Self {
+		Self::new(std::env::var("BLUESKY_APP_PASSWORD").ok())
+	}
+}
+
+impl BlueskyAdapter {
+	/// Build a new adapter using the default Bluesky public service base URL.
+	pub fn new(app_password: Option<String>) -> Self {
+		Self {
+			service_base: "https://bsky.social".to_string(),
+			app_password,
+			http: Client::new(),
+		}
+	}
+}
 
 impl PublisherAdapter for BlueskyAdapter {
 	fn connect(&self, handle: &str) -> Result<ConnectedAccount, SocialError> {
 		if !is_valid_bluesky_handle(handle) {
 			return Err(SocialError::InvalidHandle);
 		}
+
+		let password = self
+			.app_password
+			.as_ref()
+			.ok_or(SocialError::AuthRequired)?;
+		let endpoint = format!(
+			"{}/xrpc/com.atproto.server.createSession",
+			self.service_base
+		);
+		let response = self
+			.http
+			.post(endpoint)
+			.header(CONTENT_TYPE, "application/json")
+			.json(&CreateSessionRequest {
+				identifier: handle,
+				password,
+			})
+			.send()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		if !response.status().is_success() {
+			let code = response.status();
+			let body = response.text().unwrap_or_default();
+			return Err(SocialError::Network(format!(
+				"createSession failed ({code}): {body}"
+			)));
+		}
+		let session: CreateSessionResponse = response
+			.json()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+
 		Ok(ConnectedAccount {
 			platform: Platform::Bluesky,
-			handle: handle.to_string(),
+			handle: session.handle,
 			scopes: vec!["write:post".to_string(), "read:post".to_string()],
+			did: Some(session.did),
+			access_jwt: Some(session.access_jwt),
 			connected_at_ms: now_ms(),
 		})
 	}
@@ -117,21 +184,91 @@ impl PublisherAdapter for BlueskyAdapter {
 		if request.text.trim().is_empty() {
 			return Err(SocialError::InvalidRequest);
 		}
+		let did = account.did.as_ref().ok_or(SocialError::AuthRequired)?;
+		let access_jwt = account
+			.access_jwt
+			.as_ref()
+			.ok_or(SocialError::AuthRequired)?;
+
+		let endpoint = format!(
+			"{}/xrpc/com.atproto.repo.createRecord",
+			self.service_base
+		);
+		let response = self
+			.http
+			.post(endpoint)
+			.header(CONTENT_TYPE, "application/json")
+			.header(AUTHORIZATION, format!("Bearer {access_jwt}"))
+			.json(&CreateRecordRequest {
+				repo: did,
+				collection: "app.bsky.feed.post",
+				record: PostRecord {
+					type_field: "app.bsky.feed.post",
+					text: request.text.trim(),
+					created_at: &rfc3339_now(),
+				},
+			})
+			.send()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		if !response.status().is_success() {
+			let code = response.status();
+			let body = response.text().unwrap_or_default();
+			return Err(SocialError::Network(format!(
+				"createRecord failed ({code}): {body}"
+			)));
+		}
+		let record: CreateRecordResponse = response
+			.json()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
 
 		let published_at_ms = now_ms();
-		let material = format!("{}|{}|{}", account.handle, request.text, published_at_ms);
-		let digest = blake3::hash(material.as_bytes()).to_hex().to_string();
-		let post_id = format!("bsky-{}", &digest[..16]);
+		let post_id = parse_post_rkey(&record.uri)
+			.ok_or_else(|| SocialError::Network(format!("unexpected AT URI: {}", record.uri)))?;
 		let permalink = format!("https://bsky.app/profile/{}/post/{}", account.handle, post_id);
 
 		Ok(PublishReceipt {
 			platform: Platform::Bluesky,
 			handle: account.handle.clone(),
-			post_id,
+			post_id: post_id.to_string(),
 			permalink,
 			published_at_ms,
 		})
 	}
+}
+
+#[derive(Debug, Serialize)]
+struct CreateSessionRequest<'a> {
+	identifier: &'a str,
+	password: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateSessionResponse {
+	did: String,
+	handle: String,
+	#[serde(rename = "accessJwt")]
+	access_jwt: String,
+}
+
+#[derive(Debug, Serialize)]
+struct CreateRecordRequest<'a> {
+	repo: &'a str,
+	collection: &'a str,
+	record: PostRecord<'a>,
+}
+
+#[derive(Debug, Serialize)]
+struct PostRecord<'a> {
+	#[serde(rename = "$type")]
+	type_field: &'a str,
+	text: &'a str,
+	#[serde(rename = "createdAt")]
+	created_at: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateRecordResponse {
+	uri: String,
 }
 
 fn is_valid_bluesky_handle(handle: &str) -> bool {
@@ -156,32 +293,34 @@ fn now_ms() -> u128 {
 		.as_millis()
 }
 
+fn rfc3339_now() -> String {
+	Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+fn parse_post_rkey(uri: &str) -> Option<&str> {
+	let mut parts = uri.split('/');
+	parts.next_back()
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
 
 	#[test]
-	fn bluesky_connect_and_publish_roundtrip() {
-		let adapter = BlueskyAdapter;
-		let account = adapter.connect("ken.example").expect("connect");
-		let receipt = adapter
-			.publish(
-				&account,
-				&PublishRequest {
-					text: "hello manifold".to_string(),
-					media_refs: vec![],
-				},
-			)
-			.expect("publish");
-
-		assert_eq!(receipt.platform, Platform::Bluesky);
-		assert!(receipt.post_id.starts_with("bsky-"));
-		assert!(receipt.permalink.contains("bsky.app/profile/ken.example/post/"));
+	fn connect_requires_auth_material() {
+		let adapter = BlueskyAdapter::default();
+		assert_eq!(adapter.connect("ken.example"), Err(SocialError::AuthRequired));
 	}
 
 	#[test]
 	fn invalid_handle_fails_connect() {
-		let adapter = BlueskyAdapter;
+		let adapter = BlueskyAdapter::default();
 		assert_eq!(adapter.connect("bad handle"), Err(SocialError::InvalidHandle));
+	}
+
+	#[test]
+	fn parse_post_rkey_handles_at_uri() {
+		let uri = "at://did:plc:abc123/app.bsky.feed.post/3lnv5v4x4xk2u";
+		assert_eq!(parse_post_rkey(uri), Some("3lnv5v4x4xk2u"));
 	}
 }
