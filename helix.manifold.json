@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.16",
+    "version": "0.0.17",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -97,6 +97,20 @@
       "§0",
       "§10",
       "§11"
+    ]
+  },
+  "mrs_kravitz_spreadsheet": {
+    "reference": "GOVERNANCE.md §7 Mrs. Kravitz Spreadsheet corollary",
+    "one_sentence": "Every z = x · y cell knows its neighbors by adjacency, and neighbor communication is instant on flip in manifold-clock terms.",
+    "adjacency_rule": "cells communicate only across shared surface boundaries (neighbor graph); no diagonal jump without explicit boundary",
+    "instant_on_flip_definition": "state published by a cell becomes neighbor-visible in one publish/commit hop (frame N to frame N+1)",
+    "not_claimed": "not a claim about superluminal physical transport; this is manifold spreadsheet timing semantics",
+    "status": "proven_by_architecture",
+    "derives_from": [
+      "§7",
+      "§8",
+      "§11",
+      "registry double-buffer rule"
     ]
   },
   "proof_gate": {

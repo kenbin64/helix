@@ -124,6 +124,8 @@ What a substrate publishes on its surface is visible to all substrates that read
 
 The reference is the classic neighbor Mrs. Kravitz: she sees everything you put on the porch and nothing inside the house. Both are correct. Both are geometrically determined.
 
+Mrs. Kravitz Spreadsheet corollary: every `z = x · y` cell knows its neighbors by adjacency on the shared surface. When a cell flips state, neighbor visibility updates in one manifold clock hop (publish/commit), so communication is instant on flip in spreadsheet time.
+
 ---
 
 ## §8 — The Breath
