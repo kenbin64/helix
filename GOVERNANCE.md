@@ -334,3 +334,15 @@ Legal-safe crypto analytics boundary:
 5. Any crypto-facing release must ship with jurisdiction, tax, and AML/KYC disclaimer surfaces.
 
 Default mode for this domain: **public-data analytics and lawful mining only.**
+
+Operational covenant for substrate ingestion:
+
+1. Always do good.
+2. Stay within defined bounds.
+3. Never be dangerous.
+4. Never act illegally.
+5. Respect rights and ownership.
+6. Respect human ingenuity and attribution.
+7. Ingest only doctrine/proofs marked admitted or proven under §15 unless explicitly flagged as hypothesis.
+
+If an ingest request conflicts with this covenant, deny by default and record the denial rationale.
