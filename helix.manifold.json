@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.19",
+    "version": "0.0.20",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked + application package spec locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -247,6 +247,55 @@
       "§10",
       "§14",
       "§15"
+    ]
+  },
+  "application_package": {
+    "reference": "decisions/0005-application-package.md",
+    "status": "locked",
+    "base_stack": [
+      "mathematical core (z=xy, z=xy^2, gradients)",
+      "logic core (truth tables, gates, regex/path)",
+      "control core (lock/key, phase, topology)",
+      "structural core (contact ladder, operation ladder, bijection)",
+      "decision core (determination graphs, decision trees)"
+    ],
+    "module_boundaries": [
+      "M1 surface engine",
+      "M2 circuit and policy engine",
+      "M3 determination/decision engine",
+      "M4 application router",
+      "M5 evidence/proof-gate adapter"
+    ],
+    "api_contracts": [
+      "surface/step",
+      "circuit/evaluate",
+      "decision/evaluate",
+      "proof/claim"
+    ],
+    "application_classes": [
+      "A1 policy router",
+      "A2 adaptive search and ranking",
+      "A3 multi-destination publish control",
+      "A4 geometry-native authorization",
+      "A5 workflow compiler"
+    ],
+    "required_proof_artifacts_per_class": [
+      "derivation",
+      "executable tests",
+      "reproducibility",
+      "falsification"
+    ],
+    "implementation_order": [
+      "A1",
+      "A4",
+      "A2",
+      "A3",
+      "A5"
+    ],
+    "derives_from": [
+      "§14",
+      "§15",
+      "0004-circuit-topology-proof.md"
     ]
   },
   "trinity": {
