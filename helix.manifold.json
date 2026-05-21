@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.20",
+    "version": "0.0.21",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked + application package spec locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked + application package spec locked + rollout discipline locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -175,6 +175,22 @@
       "§2",
       "§5",
       "§15"
+    ]
+  },
+  "rollout_discipline": {
+    "reference": "GOVERNANCE.md §15 Rollout discipline",
+    "one_sentence": "Small claims, big apps, staged release.",
+    "rules": [
+      "no oversized claims ahead of proof artifacts",
+      "ship capabilities as piecemeal public applications",
+      "throttle client onboarding to preserve runtime stability",
+      "queue demand spikes instead of widening doctrine prematurely"
+    ],
+    "operator_goal": "avoid client-volume bogdown while preserving reliability and proof integrity",
+    "status": "locked",
+    "derives_from": [
+      "§15",
+      "application_package"
     ]
   },
   "circuit_topology_semantics": {

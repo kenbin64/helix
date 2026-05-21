@@ -315,3 +315,12 @@ Admission states:
 Current promoted proof packages:
 
 - `circuit_topology_lock_unlock_v1` — see `decisions/0004-circuit-topology-proof.md`.
+
+Rollout discipline (claim-minimal, app-maximal):
+
+1. Do not make oversized public claims ahead of proof artifacts.
+2. Ship large capabilities as narrow, public, piecemeal applications.
+3. Throttle client onboarding to keep runtime health and operator attention stable.
+4. If demand spikes faster than proof/ops capacity, queue clients instead of widening doctrine.
+
+HELIX default posture: **small claims, big apps, staged release.**
