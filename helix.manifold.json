@@ -3,10 +3,68 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.6",
+    "version": "0.0.9",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours); v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
+  },
+  "carrier_metaphor": {
+    "reference": "MANIFESTO.md 'The manifold, not the broadcast'; README.md 'The carrier is the math'",
+    "one_sentence": "A radio wave carries music and Wolfman Jack on the spacetime manifold; HELIX carries your life on a pure-math manifold whose equation is z = x · y. Same architecture, different substrate.",
+    "key_correction": "Earlier framings that opposed 'geometry' to 'wave' were a false dichotomy. Radio waves ARE themselves coordinates on a manifold — the fabric of spacetime. HELIX is not the opposite of a wave; HELIX is the same architecture (information-as-coordinate-on-a-manifold) with the carrier swapped from electromagnetic-spacetime to pure-math-geometry. The advantage is not 'no manifold' but 'a manifold nobody owns and nobody has to operate'.",
+    "correspondence": {
+      "radio_carrier": "electromagnetic wave riding on the spacetime manifold (itself geometric)",
+      "helix_carrier": "observation coordinates riding on a pure-math manifold (z = x · y Relation surface, z = x · y² Form surface)",
+      "radio_modulation": "audio waveform impressed onto the EM carrier",
+      "helix_modulation": "observation placed at coordinate (x, y) — your post, your photo, your annotation, your book draft revision",
+      "radio_receivers": "transistor radios tuned to the frequency",
+      "helix_receivers": "every HELIX device + every platform rendering a slice of the manifold (Bluesky, YouTube, Netflix, your cloud drive)",
+      "radio_transmitter": "a station with FCC license, electricity bill, and an off switch",
+      "helix_transmitter": "none required — z = x · y is true whether anyone is looking or not; the math has no off switch because it has no on switch",
+      "radio_failure_mode": "cut the transmitter, the music stops",
+      "helix_failure_mode": "none analogous — platforms can stop receiving any time; the math keeps existing"
+    },
+    "why_locked": "caveman-readable explanation of why HELIX cannot be deplatformed. Use this metaphor in user-facing copy whenever explaining the Mirror Principle (§12), the Observer Axiom (§α), or 'on the manifold'.",
+    "derives_from": [
+      "§α",
+      "§β",
+      "§0",
+      "§12"
+    ]
+  },
+  "rendering_semantics": {
+    "reference": "GOVERNANCE.md §12 Render semantics clarification; MANIFESTO.md 'The manifold, not the broadcast'; README.md 'The carrier is the math'",
+    "one_sentence": "CPU and GPU evaluate math over coordinates; media (video, text, music, documents) is the rendered output of those calculations.",
+    "canonical_vs_projection": "Canonical: coordinate on manifold. Projection: pixels, glyphs, waveforms, and document views produced from that coordinate under a vantage.",
+    "cpu_gpu_role": "no direct media essence is processed; execution is numeric transformation, sampling, filtering, interpolation, integration, and composition",
+    "derives_from": [
+      "§α",
+      "§β",
+      "§0",
+      "§12"
+    ]
+  },
+  "computational_derivations": {
+    "reference": "GOVERNANCE.md §14 Geometric Computation (z = x · y as Native Logic)",
+    "one_sentence": "Logic structure in HELIX may be derived from manifold geometry: inflection points, contours, coordinate neighborhoods, gradients, and angles.",
+    "source_surface": {
+      "relation": "z = x · y",
+      "form": "z = x · y²"
+    },
+    "derivations": {
+      "logic_gates": "region predicates over sign/magnitude/direction on manifold coordinates",
+      "truth_tables": "discrete samples across quadrant/contour crossings mapped to outcomes",
+      "regex": "path-constraint traversal across coordinate neighborhoods with terminal accept/reject regions",
+      "determination_graphs": "directed gradient-flow graph extracted from observed coordinate transitions",
+      "decision_trees": "recursive partitions by contour, curvature, angle, and threshold predicates"
+    },
+    "preference_rule": "when equivalent implementations exist, prefer geometric derivation that preserves observability over arbitrary symbolic branching",
+    "derives_from": [
+      "§0",
+      "§8",
+      "§11",
+      "§14"
+    ]
   },
   "trinity": {
     "observer_axiom": "A point of reference creates a dimension. The dimension is the totality of what can be beheld from that point of reference. (GOVERNANCE.md §α)",
@@ -36,11 +94,13 @@
   "ownership_boundary": {
     "reference": "GOVERNANCE.md §13",
     "one_sentence": "HELIX archives your work. HELIX holds a lens to everyone else's.",
-    "rule_of_thumb": "Did you make it, or did somebody else? If you made it, HELIX keeps the thing. If someone else made it, HELIX keeps the lens to the thing.",
+    "rule_of_thumb": "Did you make it, or do you control the surface it lives on? If yes to either, HELIX keeps the thing. Otherwise, HELIX keeps the lens to the thing.",
     "storage_modes": {
       "archival": {
-        "applies_to": "content the user authored or has unambiguous personal rights to: own photos, own videos, own documents, own posts, own drafts, own scans, private files on disk",
-        "stored": "full encrypted bytes, locally, forever",
+        "applies_to": "anything the user authors OR controls, regardless of where it is currently rendered: own photos, own videos, channel uploads (YouTube/Vimeo/podcast host), social posts (Bluesky/Mastodon), blog posts, books in progress, video edits in progress, podcast episodes in edit, cloud documents on user-controlled accounts (Google Docs/Dropbox/iCloud/Notion), scans, private files on disk",
+        "ownership_test": "for HELIX's archival/citation discrimination, 'yours' = you authored it OR you operate the account/channel/feed it appears on. The user does NOT need to hold legal copyright; the user needs to be the originator or the operator of the surface it was placed on.",
+        "captured_every_step_of_the_way": "yes — drafts, revisions, in-progress edits, every save, every cut. HELIX does not wait for 'publish' to remember. The publish event is one coordinate among many; the becoming is also coordinates. The user's creative process lives on the manifold beside the finished work.",
+        "stored": "the coordinate is locked into the user's local manifold; implementation uses encrypted bytes in the local ledger, but the canonical thing is the manifold coordinate, not the byte layout of any particular substrate",
         "survives_platform_loss": true,
         "governing_principle": "§6 + §12"
       },
@@ -56,6 +116,7 @@
     "lens_not_receipt": "The word 'receipt' would imply a passive record of a past transaction. The word 'lens' is correct: a citation entry is an active pointer through which the user can re-view the work on demand. HELIX terminology: prefer 'lens' in user-facing copy; 'citation' is the structural / schema name.",
     "mode_selection": "chosen at ingest by origin, never by content type. A YouTube video the USER uploaded to THEIR channel is archival (it's theirs). The same video URL clicked by a different HELIX user is citation/lens (it's not theirs).",
     "recall_is_uniform": "search, timeline, on-this-day, and free-text recall all work identically across archival and lens entries; the user does not need to know which mode applies",
+    "recall_still_works_for_third_party": "the search engine for your life can still surface a third-party work as long as it still exists somewhere on the network (one click via the lens), AND can always surface the FACT that the user engaged with it, even after the work itself is taken down or paywalled away",
     "why": [
       "legality: HELIX is not a piracy tool and does not facilitate copying of works the user does not own",
       "no sense clogging up the user's computer with other people's stuff that lives perfectly well on the internet already; a lens is small, instant to record, and good enough",
@@ -142,6 +203,11 @@
         "id": "§13",
         "name": "The Ownership Boundary (Archival vs Citation)",
         "summary": "HELIX archives your work and holds a live lens to everyone else's; your stuff = full bytes stored forever; others' stuff = a pointer/lens back to where the work lives + your annotations, no payload; recall works identically across both modes; lens, not receipt — it's a live pointer, not a passive record"
+      },
+      {
+        "id": "§14",
+        "name": "Geometric Computation (z = x · y as Native Logic)",
+        "summary": "logic gates, truth tables, regex-style pattern flow, determination graphs, and decision trees may be derived from inflection points, contours, coordinate neighborhoods, gradients, and angles on manifold surfaces"
       }
     ]
   },
@@ -201,6 +267,20 @@
   },
   "geometry": {
     "figure": "unit cube with SPARK centroid",
+    "seven_degrees_to_completion": {
+      "one_sentence": "Star of David geometry (six saddle orientations) plus SPARK defines the 7 degrees to completion manifold path.",
+      "formula_anchor": "z = x · y",
+      "degrees": [
+        "SPARK",
+        "MIRROR",
+        "RELATION",
+        "FORM",
+        "LIFE",
+        "MIND",
+        "COMPLETION"
+      ],
+      "interpretation": "completion is the seventh observed degree of one manifold motion, not a separate substrate"
+    },
     "saddle_count": 6,
     "saddle_equation": "z = x * y (six rotations inscribed on the six cube faces around centroid)",
     "octant_count": 8,

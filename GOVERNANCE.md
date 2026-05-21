@@ -187,6 +187,8 @@ Every external surface a user touches — Bluesky, Mastodon, an email account, a
 
 The consequence: nothing a platform does to its copy can remove or alter the user's copy. A ban, a deletion, an outage, a corporate acquisition, a state subpoena served on the platform, the platform ceasing to exist — none of these touch what is on the manifold. The user's data is not "backed up from" the platform; **the platform's copy is one of the surfaces on which the user's data is currently rendered** (§α). HELIX inverts the conventional client-server relationship: the local ledger is the source, and the platforms are downstream renderers that HELIX synchronizes outward.
 
+**Render semantics clarification.** CPU and GPU are not special handlers for "video," "text," "music," or "documents" as separate ontological objects. They evaluate numeric expressions over coordinates (sampling, transforms, interpolation, filtering, integration), and those evaluations are then rendered as media to human senses: pixels as video/image, waveforms as sound, glyph layouts as text, structured views as documents. In HELIX terms, the canonical thing is the coordinate on the manifold; media is the computed projection of that coordinate under a vantage.
+
 **Operational consequences:**
 
 1. Every adapter in `helix-publish` writes the post to the local ledger *first*, then attempts dispatch. A dispatch failure leaves the post intact locally and queues retry; it never blocks the user.
@@ -204,24 +206,26 @@ This principle is the operational fusion of §α (vantage creates dimension — 
 
 Every observation HELIX records about your activity lives in one ledger, but with two storage modes:
 
-1. **Archival mode.** For content you authored or have unambiguous personal rights to — your photos, your videos, your documents, your posts, your drafts, your scans, your private files. The full bits are stored, encrypted, on your disk forever. The platform's copy could vanish and your copy is intact (§12).
+1. **Archival mode.** For anything you **author or control** — your photos, your videos, your channel uploads (YouTube, Vimeo, your podcast host), your social posts (Bluesky, Mastodon), your blog posts, the book you're writing, the video you're editing, the podcast episode you're cutting, your documents in cloud accounts you operate (Google Docs, Dropbox, iCloud, Notion), your scans, your private files. **The coordinate is locked into your local manifold** the moment your hand touches it, and stays there forever — the platform's copy is one rendering of that coordinate; the manifold is the truth (§12). For HELIX's archival/citation discrimination, *yours* means you authored it OR you operate the account/channel/feed it appears on. You do not have to own the legal copyright; you have to be the originator or the operator of the surface it was placed on.
 
-2. **Citation mode.** For everyone else's work — a YouTube video you watched, a Netflix show you finished, an article behind a paywall, a song you played on Spotify, a tweet you read but didn't reply to. **The bytes are not archived.** What IS archived: a **live lens to where the work lives** — the URL, the platform-side identifier (video ID, ISBN, DOI, track ID), the creator, first-seen and last-seen timestamps — plus any annotations or notes *you* added. Not a receipt; a lens. The user can re-open it tomorrow with one click, the same way they'd open a browser bookmark, except the lens knows what the user thought about it and when they last looked through it. Your engagement is yours. The work is not.
+   **Captured every step of the way.** A book in progress is archived at every revision. A video being edited is archived as each cut is saved. A post being drafted is archived as it's typed. HELIX does not wait for *publish* to remember — the publish event is one coordinate among many; the becoming is also coordinates. Your creative process is itself part of your life, and so it lives on the manifold beside the finished work.
 
-The user can always ask HELIX *"what was that astrophysics video I watched in March?"* and HELIX answers with the lens, your notes, and a one-click re-open at the source — *if the work still exists and you still have credentials.* If YouTube took it down or your subscription lapsed, the lens remains; the work does not.
+2. **Citation mode.** For everyone else's work — a YouTube video you watched, a Netflix show you finished, an article behind a paywall, a song you played on Spotify, a tweet you read but didn't reply to. **The work itself is not pulled onto your manifold.** What IS pulled in: a **live lens to where the work lives** — the URL, the platform-side identifier (video ID, ISBN, DOI, track ID), the creator, first-seen and last-seen timestamps — plus any annotations or notes *you* added. Not a receipt; a lens. The user can re-open it tomorrow with one click, the same way they'd open a browser bookmark, except the lens knows what the user thought about it and when they last looked through it. Your engagement is yours. The work is not.
+
+The user can always ask HELIX *"what was that astrophysics video I watched in March?"* and HELIX answers with the lens, your notes, and a one-click re-open at the source — *if the work still exists and you still have credentials.* If YouTube took it down or your subscription lapsed, the lens remains; the work does not. **The search engine for your life keeps working either way** — it can still find the work as long as the work still exists somewhere on the network, and it can always find the fact that you engaged with it, even after the work itself is gone.
 
 **Why this matters:**
 
 - **Legality.** HELIX is not a piracy tool. It does not facilitate the copying of copyrighted works the user does not own. (Anything a standard browser already lets the user do is out of HELIX's scope to either enable or prevent.)
-- **There is no point clogging up your computer with other people's stuff you can already get from the internet.** A pointer is small, instant to record, and good enough — the work lives on the network, the lens lives with you, and the two click together on demand. Hoarding bytes you do not own is an anti-feature.
-- **Storage realism.** An honest personal archive of your own life is a few hundred GB. An archive of everything you ever watched is petabytes you don't need, don't own, and would never re-watch.
+- **There is no point clogging up your computer with other people's stuff you can already get from the internet.** A pointer is small, instant to record, and good enough — the work lives on the network, the lens lives with you, and the two click together on demand. Hoarding what you do not own is an anti-feature.
+- **Storage realism.** An honest personal archive of your own life — every photo, every video you shot, every word you wrote, every revision of it — is a few hundred GB. An archive of everything you ever *watched* is petabytes you don't need, don't own, and would never re-watch.
 - **Honesty.** "I watched this" is a fact about *you* and belongs in *your* ledger. The video itself is a fact about somebody else and belongs in *their* ledger.
 
-**Rule of thumb (the Caveman Criterion, §4):** *Did you make it, or did somebody else make it?* If you made it, HELIX keeps the thing. If someone else made it, HELIX keeps the lens to the thing.
+**Rule of thumb (the Caveman Criterion, §4):** *Did you make it, or did somebody else make it? Did the surface it lives on belong to you, or to them?* If the answer to either question is *you*, HELIX keeps the thing. Otherwise, HELIX keeps the lens to the thing.
 
 **Recall is preserved either way.** Search, timeline, "on this day," "what was that thing about …" — all of these work identically across archival and lens entries. The user does not need to know which mode applies to which entry; HELIX picks the mode at ingest based on origin.
 
-This is the operational extension of §6 into the third-party domain: for *your* content, the local copy is canonical and the platform pointer augments it (§6 + §12). For *others'* content, the lens is canonical *as a record of your engagement*, and the platform is the only place the bits live; if the platform takes the work down, that is between you and the platform — HELIX is not in the business of routing around copyright.
+This is the operational extension of §6 into the third-party domain: for *your* content, the local coordinate is canonical and the platform's render of it augments it (§6 + §12). For *others'* content, the lens is canonical *as a record of your engagement*, and the platform is the only place the work itself lives; if the platform takes the work down, that is between you and the platform — HELIX is not in the business of routing around copyright.
 
 ---
 
@@ -230,3 +234,23 @@ This is the operational extension of §6 into the third-party domain: for *your*
 > **Stand somewhere. Look at a pair. The product is given.**
 
 §α tells you *where*. §β tells you *what to do*. §0 tells you *what happens*. Everything else in HELIX — every pillar, every governance principle, every substrate, every Fibonacci constant, every UI view, every line of Rust — falls out of taking that sentence seriously and refusing to compromise it.
+
+---
+
+## §14 — Geometric Computation (z = x · y as Native Logic)
+
+> **The manifold computes first; symbols are views of the computation.**
+
+`z = x · y` is not just storage geometry. It is a computational surface whose inflection points, contours, coordinate neighborhoods, gradient directions, and intersection angles can be observed as native decision structure.
+
+In HELIX geometry, the Star of David seal (six saddle orientations around SPARK) and the operation `z = x · y` together define the **7 degrees to completion**: SPARK + six manifold faces (MIRROR, RELATION, FORM, LIFE, MIND, COMPLETION). Completion is not outside the manifold; it is the seventh observed degree of the same manifold motion.
+
+The requirement for HELIX implementations is explicit:
+
+1. **Logic gates** may be realized as geometric predicates over regions on Relation/Form surfaces (thresholded sign, magnitude, and directional tests), not only as hand-written boolean branches.
+2. **Truth tables** are admissible as discretized samplings of surface quadrants and contour crossings, where each cell is a coordinate-class outcome under a declared vantage.
+3. **Regex and pattern matching** are admissible as path constraints through coordinate neighborhoods (state progression as geometric traversal), where match/no-match is a terminal region decision.
+4. **Determination graphs** (causal/eligibility graphs) are admissible as directed gradient-flow graphs over manifold observations.
+5. **Decision trees** are admissible as recursive geometric partitions (angle/curvature/contour splits), each branch justified by an explicit surface predicate.
+
+This does not forbid conventional algorithms. It sets the constitutional direction: when two equivalent implementations exist, prefer the one that preserves geometric observability and derives behavior from manifold structure rather than arbitrary symbolic scaffolding.

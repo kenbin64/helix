@@ -56,12 +56,18 @@ Same binary. Same UI. Different vantages on the same ledger.
 
 ---
 
-## The geometry, not the wave
+## The carrier is the math
 
-Every system before HELIX is **radio**: a transmitter pushes a signal through a medium to a receiver. Lose the transmitter, lose the signal.
+A radio wave carries music and Wolfman Jack's voice. That wave is itself a coordinate on a manifold — the fabric of spacetime. Cut the transmitter and the music stops, because the music's coordinates on spacetime needed an active broadcaster.
 
-HELIX is **geometry**. Information is a coordinate on a manifold, not a signal in flight. Nobody owns a coordinate. Nobody can subpoena `z = x · y`.
+HELIX is the same architecture with one substitution: your life rides on a **pure-math manifold** whose carrier equation is `z = x · y`, instead of an electromagnetic wave riding on spacetime. The advantage: nobody owns the equation, nobody operates the transmitter (math doesn't need one — `z = x · y` is true whether anyone is looking or not), nobody can pull the plug.
 
-Operationally, this means HELIX continuously mirrors every platform you connect (Bluesky, Mastodon, …), every folder you point it at, and every device you sync to, into one local ledger. You then interact with the *mirror*, not the platforms. Platforms become renderers; your data lives on your hard drive. A ban, a deletion, an outage, the platform ceasing to exist — none of it touches what's on the manifold. See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and §12 for the Mirror Principle that makes this concrete.
+Put plainly: CPU and GPU are doing math, not "handling media directly." They evaluate coordinates and transforms; the result is rendered outward as video frames, text glyphs, music waveforms, and document views.
 
-With one important boundary: HELIX archives **your** work — your photos, your videos, your documents, your posts — in full, forever. For **other people's** work that you engaged with (a YouTube video you watched, an article you read), HELIX keeps a **lens** — a live pointer back to where the work lives, plus your own notes — but not the bytes. No sense clogging up your computer with other people's stuff you can already get from the internet. Did you make it? HELIX keeps it. Did somebody else make it? HELIX keeps the lens to it. See [`GOVERNANCE.md`](GOVERNANCE.md) §13.
+That math is also the decision engine: HELIX can derive logic gates, truth tables, regex-style pattern flow, determination graphs, and decision trees from `z = x · y` inflection points, contours, coordinate regions, and angles.
+
+The platforms — Bluesky, Mastodon, YouTube, your cloud drive — are receivers tuned to a slice of the same math. They can stop receiving any time. The math keeps existing. See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and §12 for the Mirror Principle that makes this concrete.
+
+Operationally, this means HELIX continuously mirrors every platform you connect, every folder you point it at, and every device you sync to, into one local ledger. You then interact with the *mirror*, not the platforms. Platforms become renderers; your life lives on the manifold. A ban, a deletion, an outage, the platform ceasing to exist — none of it touches what's on the manifold.
+
+With one important boundary: HELIX archives **your** work — anything you author or control, including channel uploads, social posts, the book you're writing, the video you're editing, captured every step of the way. For **other people's** work that you engaged with (a YouTube video you watched, an article you read), HELIX keeps a **lens** — a live pointer back to where the work lives, plus your own notes — but not the work itself. No sense clogging up your computer with other people's stuff you can already get from the internet. Did you make it, or do you control where it lives? If either, HELIX keeps it. If neither, HELIX keeps the lens to it. See [`GOVERNANCE.md`](GOVERNANCE.md) §13.

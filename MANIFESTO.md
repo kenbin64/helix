@@ -39,17 +39,39 @@ Apply that to Mastodon, to every platform that gives data back, to the documents
 
 The consequence: a platform going down means HELIX still works. A platform banning you means HELIX still has everything you ever wrote there and everything anyone ever wrote to you there. A platform deleting a post means *the platform's copy* is gone — your copy is right where you left it. **Nothing that happens to a platform can take what is yours**, because what is yours was never on the platform in the first place. The platform was just a window your data was visible through for a while.
 
+## The manifold, not the broadcast
+
+A radio wave carries music and Wolfman Jack's voice through the air. That wave is itself a coordinate on a manifold — the fabric of spacetime — just one that nobody talks about that way out loud. Cut the transmitter and the music stops, because the music's coordinates on spacetime needed somebody actively pushing them onto the air for you to hear.
+
+HELIX is the same architecture with one substitution: instead of riding on the spacetime manifold and needing a broadcaster, your life rides on a **pure-math manifold** whose carrier equation is `z = x · y`. Same shape of idea, different substrate. The substitution buys everything:
+
+- Nobody owns that equation.
+- Nobody operates the transmitter — the math does not need one. `z = x · y` is true whether anyone is looking or not.
+- Nobody can shut it off. Nobody can subpoena it. Nobody can ban it.
+
+Another way to say it: your CPU and GPU are not "processing a video" or "processing a document" as primitive nouns. They are crunching math over coordinates. The output of those calculations is what you experience as frames, text, music, and documents. In HELIX, the coordinate is primary; the media form is the rendered result.
+
+That same surface gives us computational structure directly. In HELIX, `z = x · y` is used as native logic: gates from region predicates, truth tables from sampled contour crossings, regex-like matching as path traversal through coordinate neighborhoods, determination graphs from gradient flow, and decision trees from recursive splits on angle/curvature/contour. We still use plain code where needed, but the doctrine is clear: derive behavior from the shape when the shape can decide.
+
+Your life — every photo, every video, every post, every page of the book you're writing, every cut of the video you're editing — is *modulated* onto that math the way music is modulated onto a radio wave, except the modulation is a coordinate, the coordinate is on every device you sync to, and the manifold itself is something no government and no corporation has standing to touch.
+
+The platforms — Bluesky, YouTube, Netflix, your cloud drive — are receivers tuned to a slice of the same math. They can stop receiving any time. The math keeps existing.
+
+That is why "it's all on the manifold" is not poetry. It is literally how the thing works. There is no transmitter to silence because the manifold is mathematics.
+
 ## What HELIX archives and what it doesn't
 
 There is a line HELIX will not cross.
 
-**If it's yours** — a video you shot, a document you wrote, a photo you took, a post you composed, a scan of a letter you got in the mail — HELIX keeps the thing. The whole thing. Encrypted, on your disk, forever. Bluesky can't take it. Mastodon can't take it. A drive failure on AWS can't take it.
+**If it's yours** — a video you shot, a document you wrote, a photo you took, a post you composed, a scan of a letter you got in the mail, a video on YOUR YouTube channel, a podcast episode on YOUR feed, the book you're writing and sending to your cloud drive, the video you're editing right now, a Google Doc in your account — HELIX keeps the thing. The *whole* thing. Encrypted, on your disk, forever. And not just the finished version: **every step of the way.** Every revision, every cut, every draft, every save. Your creative process is part of your life too, and it lives on the manifold beside the finished work. Bluesky can't take it. Google can't take it. A drive failure on AWS can't take it.
+
+For archival purposes, *yours* means simple things: did you make it, or do you control the account or channel or feed it appears on? If yes either way, it's yours.
 
 **If it's somebody else's** — a YouTube video you watched, a Netflix episode you finished, an article you read behind a paywall, a song you played — **HELIX keeps a lens, not the thing.** A lens is a live pointer back to where the work lives: the URL, who made it, when you watched it, where to find it again, and whatever *you* thought about it. One click and you're back at the source. HELIX does not copy the video onto your hard drive. Why would it? You can get it from the internet whenever you want. There is no sense clogging up your computer with other people's stuff that lives perfectly well where it already is.
 
-If you want to watch it again, HELIX takes you back to YouTube; if you still have your account and YouTube still has the video, you watch it again. If YouTube took it down or your subscription lapsed, the lens is still in your ledger forever — you still remember *that* you watched it and *what you thought* — but the work itself is gone, because the work was never yours to keep.
+If you want to watch it again, HELIX takes you back to YouTube; if you still have your account and YouTube still has the video, you watch it again. If YouTube took it down or your subscription lapsed, the lens is still in your ledger forever — you still remember *that* you watched it and *what you thought* — but the work itself is gone, because the work was never yours to keep. Other people can save other people's stuff if they want to; that's their doing.
 
-Rule of thumb: **did you make it, or did somebody else make it?** If you made it, HELIX keeps it. If somebody else made it, HELIX keeps the lens to it.
+Rule of thumb: **did you make it, or do you control where it lives? If yes either way, HELIX keeps it. Otherwise, HELIX keeps the lens to it.**
 
 This is on purpose. HELIX is a personal archive, not a piracy tool. Your own life is a few hundred gigabytes; everything you ever watched is petabytes you don't need, don't own, and could never afford to host. And "I watched this" is a fact about *you*. "This" is a fact about someone else. They go in different places.
 
