@@ -1,0 +1,48 @@
+# Rust
+target/
+**/*.rs.bk
+Cargo.lock
+
+# Tauri
+src-tauri/target/
+src-tauri/Cargo.lock
+dist/
+
+# Node / Tauri scaffold (we won't use a framework but the Tauri CLI may drop these)
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local secrets / dev data (NEVER commit)
+.env
+.env.*
+*.pem
+*.key
+*.age
+*.shard
+helix-dev-vault/
+test-archives/
+
+# Build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+
+# LLM models (huge, downloaded at first run)
+models/
+*.gguf
+*.safetensors
+
+# Generated docs
+target/doc/
+book/

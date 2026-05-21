@@ -1,0 +1,243 @@
+{
+  "$schema": "https://helix.app/schema/manifold.v0.json",
+  "manifest": {
+    "name": "HELIX",
+    "long_name": "Holistic Encrypted Ledger of Individual eXperience",
+    "version": "0.0.0",
+    "paradigm": "ButterflyFX Diamond Edition",
+    "status": "spec-locked, pre-implementation",
+    "authority": "MANIFESTO.md and ARCHITECTURE.md govern intent; this file governs structure. On disagreement, this file wins."
+  },
+
+  "axioms": {
+    "governing_equation": "z = x * y",
+    "geometry_not_wave": "Information is a coordinate on a manifold, not a signal in a medium. There is no transmitter, no channel, no carrier. See ARCHITECTURE.md §0.",
+    "identity": "Manifold = Expression + Attributes + Substrate",
+    "substrate_isolation": "Substrates publish to and read from named surfaces only. No callbacks. No event bus. No queues. No direct calls.",
+    "registry": "Single-writer per surface, multi-reader, double-buffered. Frame N writes are visible at frame N+1.",
+    "frame_order": ["SAMPLE", "EVALUATE", "PUBLISH", "RENDER"],
+    "frame_order_strictness": "Mandatory. A substrate that performs I/O on another substrate's surface during EVALUATE is broken.",
+    "role_rotation": "x is a coordinate role, not a type. Any addressable thing can occupy x when observed. Yesterday's z becomes today's x.",
+    "point_states": ["Potential", "Null", "Manifest"],
+    "proportions_source": "phi and Fibonacci only. No magic numbers.",
+    "ui_stack": "Vanilla JS + WebGL2 + Web Audio API only. No frameworks."
+  },
+
+  "constants": {
+    "phi": 1.6180339887498949,
+    "golden_angle_rad": 2.3999632297286535,
+    "golden_angle_deg": 137.50776405003785,
+    "fibonacci": [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610]
+  },
+
+  "surfaces": {
+    "z_equation": {
+      "x": "lived event (cid-addressed, signed)",
+      "y": "observer intent (query | publish_target | life_phase | shard_config)",
+      "z": "rendered surface (computed, never stored)",
+      "gradient": "del f = (y, x) — magnitude is decision confidence / relevance"
+    },
+    "form_equation": {
+      "expression": "z = x * y^2",
+      "use": "non-linear ranking, harmonic re-weighting in oracle, hierarchical capability composition",
+      "gradient": "del f = (y^2, 2xy)"
+    }
+  },
+
+  "substrates": [
+    {
+      "n": 1,
+      "layer": "SPARK",
+      "id": "identity",
+      "domain": "root keypair, shard custody, age-tier configuration, capability proofs",
+      "owns_surface": "identity.surface",
+      "reads_surfaces": ["ui.input"],
+      "primitives": ["Ed25519", "Shamir 4-of-5 (Feldman-verifiable)", "BBS+ selective disclosure", "ISO/IEC 18013-5 mDL verifier"],
+      "frame": {
+        "SAMPLE": "ui.input for tier-transition triggers; mDL credential refresh",
+        "EVALUATE": "verify shard threshold; compute capability_mask from tier and mDL proof",
+        "PUBLISH": "identity.surface { pubkey, handle, tier, capability_mask, signed_at }",
+        "RENDER": "none (identity has no pixels)"
+      },
+      "age_tiers": [
+        { "name": "Cradle",  "ages": "0-12",  "shards": { "guardian": 3, "child": 0, "recovery": 2 }, "capability": "read-only avatar; guardian curates ingestion; no publish" },
+        { "name": "Sapling", "ages": "13-15", "shards": { "guardian": 2, "child": 2, "recovery": 1 }, "capability": "co-signed publish; child-private journal (guardian cannot read)" },
+        { "name": "Sprout",  "ages": "16-17", "shards": { "guardian": 1, "child": 3, "recovery": 1 }, "capability": "self-publish; 24h guardian-veto on first publish to new platform" },
+        { "name": "Adult",   "ages": "18+",   "shards": { "guardian": 0, "child": 4, "recovery": 1 }, "capability": "full sovereignty; guardian shards cryptographically erased at ceremony" }
+      ],
+      "transition_protocol": "shard reshuffle in volatile memory only; old shards overwritten and age-recipients rotated; ceremony recorded as signed x on ledger"
+    },
+    {
+      "n": 2,
+      "layer": "MIRROR",
+      "id": "ingesters",
+      "domain": "reflect external archives into the local ledger",
+      "owns_surface": "ledger.inbound",
+      "reads_surfaces": ["identity.surface", "ui.input"],
+      "sources": [
+        "facebook_dtyi", "instagram", "tiktok", "x_twitter",
+        "google_takeout", "youtube", "gmail",
+        "imessage", "whatsapp", "discord", "reddit", "substack",
+        "browser_history", "screenshots", "camera_roll",
+        "apple_health", "google_fit",
+        "financial_csv_generic", "plaid_export"
+      ],
+      "frame": {
+        "SAMPLE": "scan import folders; poll source APIs where user has provided tokens",
+        "EVALUATE": "parse format; normalize to canonical x schema; compute blake3 CID; sign with identity",
+        "PUBLISH": "ledger.inbound stream of { cid, source, raw_bytes_ref, signed_by }",
+        "RENDER": "ingest progress UI (via shell)"
+      },
+      "doctrine": "Each ingester is a sub-crate. Lazy-loaded. An ingester crash cannot harm sibling ingesters or the ledger."
+    },
+    {
+      "n": 3,
+      "layer": "RELATION",
+      "id": "ledger",
+      "domain": "append-only encrypted CRDT of every x. The canonical surface.",
+      "owns_surface": "ledger.surface",
+      "reads_surfaces": ["ledger.inbound", "identity.surface"],
+      "primitives": ["SQLite + SQLCipher", "Automerge CRDT", "blake3 CIDs", "XChaCha20-Poly1305 per-record wrapped by age per-vault"],
+      "frame": {
+        "SAMPLE": "drain ledger.inbound",
+        "EVALUATE": "dedupe by CID; verify signatures; merge CRDT deltas",
+        "PUBLISH": "ledger.surface { cid, type, timestamp, geo?, parent_cid?, signed_by, encrypted_payload_ref }",
+        "RENDER": "none"
+      },
+      "invariants": [
+        "Append-only. Deletion is a tombstone x, never a row removal.",
+        "Every row is signed by an identity pubkey.",
+        "Payloads encrypted at rest; only CIDs and minimal metadata are searchable in plaintext index columns."
+      ]
+    },
+    {
+      "n": 4,
+      "layer": "FORM",
+      "id": "index",
+      "domain": "structure and curvature over the ledger",
+      "owns_surface": "index.surface",
+      "reads_surfaces": ["ledger.surface", "identity.surface"],
+      "primitives": ["SQLite FTS5", "sqlite-vec (HNSW)", "SQLite R-tree"],
+      "frame": {
+        "SAMPLE": "diff ledger.surface for new/changed CIDs",
+        "EVALUATE": "tokenize; embed; geo-index; temporal-bucket per Fibonacci tier (hot 21d, warm 55d, cold 233d+)",
+        "PUBLISH": "index.surface { cid, fts_doc_id, vec_id, rtree_id, last_indexed_frame }",
+        "RENDER": "none"
+      }
+    },
+    {
+      "n": 5,
+      "layer": "LIFE",
+      "id": "mesh",
+      "domain": "time-curves of identity across devices",
+      "owns_surface": "mesh.surface",
+      "reads_surfaces": ["identity.surface", "ledger.surface"],
+      "primitives": ["libp2p (Rust)", "QUIC + Noise XX", "Kademlia DHT (public IPFS)", "BLE + mDNS for LAN", "Automerge sync"],
+      "frame": {
+        "SAMPLE": "DHT announce + discover; LAN scan; receive peer deltas",
+        "EVALUATE": "verify peer signatures; compute CRDT merge plan; Fibonacci backoff on unreachable peers",
+        "PUBLISH": "mesh.surface { peer_pubkey, last_seen, crdt_clock, sync_state }; also emit incoming xs to ledger.inbound",
+        "RENDER": "device-mesh status in shell"
+      },
+      "infrastructure_we_run": "none. We operate no signaling server, no relay, no STUN/TURN. The public DHT and community libp2p relays are sufficient; users may self-host a relay."
+    },
+    {
+      "n": 6,
+      "layer": "MIND",
+      "id": "oracle",
+      "domain": "gradient field over the index (on-device LLM)",
+      "owns_surface": "oracle.surface",
+      "reads_surfaces": ["index.surface", "ledger.surface", "identity.surface", "ui.input"],
+      "primitives": ["llama.cpp (Rust bindings)", "default model: Phi-3.5-mini Q4 (~2 GB)", "user-swappable models"],
+      "frame": {
+        "SAMPLE": "ui.input query y",
+        "EVALUATE": "slice index.surface at y; rank via z = x*y; for hierarchical/harmonic queries use z = x*y^2; stream tokens",
+        "PUBLISH": "oracle.surface { query_y, slice_cids[], answer_text, confidence, gradient_magnitude }",
+        "RENDER": "stream tokens to shell"
+      },
+      "constraints": [
+        "Zero bytes leave device.",
+        "Model file is content-addressed; user can verify provenance.",
+        "Every answer cites the xs it sliced."
+      ]
+    },
+    {
+      "n": 7,
+      "layer": "COMPLETION",
+      "id": "publishers",
+      "domain": "render canonical x to external platform y-surfaces; re-ingest the resulting z as a new x",
+      "owns_surface": "publishers.surface",
+      "reads_surfaces": ["ledger.surface", "identity.surface", "ui.input"],
+      "targets": [
+        "x_twitter", "bluesky", "mastodon", "nostr",
+        "linkedin", "substack", "rss_self_hosted",
+        "youtube", "tiktok", "instagram",
+        "ipfs"
+      ],
+      "frame": {
+        "SAMPLE": "ui.input publish intents; reply-watcher polls for platform responses",
+        "EVALUATE": "transform canonical x for each target's API; enforce tier capability_mask (e.g. Sapling co-sign requirement)",
+        "PUBLISH": "publishers.surface { source_cid, platform, platform_id, rendered_at, status }; emit replies/quotes as new xs to ledger.inbound (loop closure)",
+        "RENDER": "publish-status UI"
+      },
+      "doctrine": "Publishers do not own posts; they render the user's coordinate onto a platform's surface. Banning a renderer does not move the coordinate."
+    }
+  ],
+
+  "shell": {
+    "id": "shell",
+    "role": "renderer of last resort; not a substrate",
+    "writes_surface": "ui.input (the only surface a human writes to)",
+    "reads_surfaces": "any",
+    "host": "Tauri 2.0 (Win/Mac/Linux/iOS/Android, target VR via WebXR)",
+    "ui_stack": "Vanilla JS + WebGL2 + Web Audio API only",
+    "binary_target_mb": 15
+  },
+
+  "loop_closure": {
+    "description": "Output of COMPLETION becomes input of SPARK on the next turn. The user's life and the system's frames are the same helix.",
+    "example": [
+      "publishers publish x0 to bluesky",
+      "ingesters (bluesky reply-watcher) ingest replies as x1, x2, ... with parent_cid = x0",
+      "ledger accepts xs; index re-indexes; oracle surfaces reply velocity",
+      "user reads — the read itself becomes x with y = 'checking replies to x0'",
+      "user writes reply x3 with parent_cid = x2 — publishers fan it out — loop continues"
+    ]
+  },
+
+  "proportions": {
+    "phyllotactic_browse": { "angle": "2*pi/phi^2", "purpose": "occlusion-free event browse at any archive size" },
+    "reindex_tiers_days": { "hot": 21, "warm": 55, "cold_threshold": 233, "rule": "consecutive Fibonacci" },
+    "cache_shard_sizes_rule": "R * phi^-n to align with cache hierarchy",
+    "sync_backoff_seconds": [1, 2, 3, 5, 8, 13, 21]
+  },
+
+  "threat_model_summary": {
+    "us_the_publisher": "reproducible builds; Apache 2.0 source; Continuity Fund maintainer rotation",
+    "hostile_state": "nothing to subpoena; we run no service touching content or metadata",
+    "platform_deplatform": "user retains identity, archive, follower-keys; switches renderer",
+    "device_theft": "SQLCipher + age + biometric; Shamir threshold blocks single-device key recovery",
+    "network_eavesdropper": "Noise XX over QUIC; no plaintext leaves device",
+    "dht_poisoner": "all DHT records signed by user Ed25519; clients verify",
+    "coercive_guardian": "child journal encrypted with child-only sub-key; guardian shards do not unlock it",
+    "quantum_future": "dual-signing path with Dilithium/SLH-DSA from v2.0"
+  },
+
+  "non_goals": [
+    "No service we operate ever touches user content or metadata.",
+    "No license server. No kill switch. No activation. No phone-home.",
+    "No subscription. No tiers. No upsells inside the app.",
+    "No frameworks in the UI (no React, Vue, Svelte, etc.).",
+    "No callbacks, no event bus, no queues between substrates.",
+    "No magic numbers (phi/Fibonacci only).",
+    "No webhooks. No relays we operate. No central index.",
+    "No telemetry without per-event opt-in."
+  ],
+
+  "license_promise": {
+    "purchase": "$30 one-time, perpetual, irrevocable, inheritable",
+    "refund_window_days": 30,
+    "source_at_v1": "Apache 2.0",
+    "walk_away": "after v1.0 + 12 months critical-bug support, author may walk; Continuity Fund + trustee dead-mans-switch keep security patches flowing"
+  }
+}
