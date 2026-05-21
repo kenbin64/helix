@@ -11,6 +11,8 @@ repository.workspace = true
 [dependencies]
 helix-core = { path = "../helix-core" }
 helix-ledger = { path = "../helix-ledger" }
+helix-publish = { path = "../helix-publish" }
+blake3 = "1"
 
 [lints]
 workspace = true

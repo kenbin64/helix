@@ -11,6 +11,7 @@ repository.workspace = true
 [dependencies]
 helix-core = { path = "../helix-core" }
 helix-identity = { path = "../helix-identity" }
+blake3 = "1"
 
 [lints]
 workspace = true

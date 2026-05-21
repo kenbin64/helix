@@ -181,11 +181,18 @@ impl LocalLedger {
 
 		for entry in self.all_entries()? {
 			let text_lc = entry.text.to_lowercase();
-			let matches = text_lc.match_indices(&query_lc).count();
+			let source_lc = entry.source.to_lowercase();
+		let text_matches = text_lc.match_indices(&query_lc).count();
+			let source_matches = source_lc.match_indices(&query_lc).count();
+			let matches = text_matches + source_matches;
 			if matches == 0 {
 				continue;
 			}
-			let snippet = make_snippet(&entry.text, &query_lc);
+			let snippet = if text_matches > 0 {
+				make_snippet(&entry.text, &query_lc)
+			} else {
+				format!("source={} (matched source path/uri)", entry.source)
+			};
 			hits.push(SearchHit {
 				cid: entry.cid,
 				source: entry.source,
