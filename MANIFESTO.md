@@ -45,11 +45,13 @@ There is a line HELIX will not cross.
 
 **If it's yours** — a video you shot, a document you wrote, a photo you took, a post you composed, a scan of a letter you got in the mail — HELIX keeps the thing. The whole thing. Encrypted, on your disk, forever. Bluesky can't take it. Mastodon can't take it. A drive failure on AWS can't take it.
 
-**If it's somebody else's** — a YouTube video you watched, a Netflix episode you finished, an article you read behind a paywall, a song you played — **HELIX keeps the receipt, not the thing.** It writes down *that* you watched it, *when*, *where to find it*, *who made it*, and whatever *you* thought about it. It does not copy the video. If you want to watch it again, HELIX takes you back to YouTube; if you still have your account and YouTube still has the video, you watch it again. If YouTube took it down or your subscription lapsed, the receipt is still in your ledger forever — but the work itself is gone, because the work was never yours to keep.
+**If it's somebody else's** — a YouTube video you watched, a Netflix episode you finished, an article you read behind a paywall, a song you played — **HELIX keeps a lens, not the thing.** A lens is a live pointer back to where the work lives: the URL, who made it, when you watched it, where to find it again, and whatever *you* thought about it. One click and you're back at the source. HELIX does not copy the video onto your hard drive. Why would it? You can get it from the internet whenever you want. There is no sense clogging up your computer with other people's stuff that lives perfectly well where it already is.
 
-Rule of thumb: **did you make it, or did somebody else make it?** If you made it, HELIX keeps it. If somebody else made it, HELIX writes down that you saw it and where to find it.
+If you want to watch it again, HELIX takes you back to YouTube; if you still have your account and YouTube still has the video, you watch it again. If YouTube took it down or your subscription lapsed, the lens is still in your ledger forever — you still remember *that* you watched it and *what you thought* — but the work itself is gone, because the work was never yours to keep.
 
-This is on purpose. HELIX is a personal archive, not a piracy tool. Your own life is a few hundred gigabytes; everything you ever watched is petabytes you don't need and don't own. And "I watched this" is a fact about *you*. "This" is a fact about someone else. They go in different places.
+Rule of thumb: **did you make it, or did somebody else make it?** If you made it, HELIX keeps it. If somebody else made it, HELIX keeps the lens to it.
+
+This is on purpose. HELIX is a personal archive, not a piracy tool. Your own life is a few hundred gigabytes; everything you ever watched is petabytes you don't need, don't own, and could never afford to host. And "I watched this" is a fact about *you*. "This" is a fact about someone else. They go in different places.
 
 ---
 
