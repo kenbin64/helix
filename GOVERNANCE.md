@@ -268,7 +268,13 @@ Circuit topology rule set (proposed under §15 proof gate):
 5. **Lock state:** connectivity predicates satisfied under the active phase relation and vantage.
 6. **Unlock state:** required connectivity predicate not satisfied, so operation is denied.
 
-Per §15, this rule set is **hypothesis** until proven by derivation + executable tests + reproducibility + falsification artifacts.
+Per §15, this rule set is **proven** via the accepted proof package in `decisions/0004-circuit-topology-proof.md`.
+
+Capability envelope (post-proof status):
+
+- **Proven now:** geometric topology alone can implement circuit gating semantics (open/locked), additive-only flow for single-line x coupling, multiplicative flow for full x or full y coupling, and no-flow states when faces are disconnected (void/closed).
+- **Admissible extrapolation (still hypothesis):** composition of many proven gates into larger networks/systems.
+- **Not admitted yet:** claims of infinite-configuration sufficiency, instantaneous manifold propagation at any size, or instantaneous dimensional traversal. These require separate proof packages before promotion.
 
 ---
 

@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.14",
+    "version": "0.0.15",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis); v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -141,7 +141,7 @@
       "no_face_connection": {
         "condition": "no shared face boundary or overlap",
         "admissible_ops": [],
-        "reason": "open circuit; no flow transfer"
+        "reason": "open circuit (void/closed state); no flow transfer"
       }
     },
     "lock_definition": "required connectivity predicate satisfied under current phase and vantage",
@@ -159,6 +159,20 @@
       "falsification_tests": [
         "falsification_single_line_x_has_no_multiplication",
         "falsification_out_of_phase_denies_addition_too"
+      ]
+    },
+    "capability_envelope": {
+      "proven": [
+        "pure geometry/topology can express gate lock-open behavior",
+        "single-line x-only coupling => additive flow only",
+        "full x or full y side coupling => multiplicative flow",
+        "no face connection => void/closed no-flow state"
+      ],
+      "hypothesis_pending_proof": [
+        "arbitrary large-scale network/system composition sufficiency",
+        "infinite-configuration sufficiency claim",
+        "instantaneous manifold propagation at any size",
+        "instantaneous dimensional traversal claim"
       ]
     },
     "derives_from": [
