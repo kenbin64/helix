@@ -53,6 +53,8 @@ Another way to say it: your CPU and GPU are not "processing a video" or "process
 
 That same surface gives us computational structure directly. In HELIX, `z = x · y` is used as native logic: gates from region predicates, truth tables from sampled contour crossings, regex-like matching as path traversal through coordinate neighborhoods, determination graphs from gradient flow, and decision trees from recursive splits on angle/curvature/contour. We still use plain code where needed, but the doctrine is clear: derive behavior from the shape when the shape can decide.
 
+When people say this math can hold "more than atoms in the universe," they mean the count of possible addressable coordinate states, not a pile of physical matter. Even with fixed digital precision, the pair-space explodes fast (`2^256` pair states with two 128-bit coordinates). That is why lock-and-key works naturally here: a key is just a coordinate that satisfies a gate on the manifold.
+
 Your life — every photo, every video, every post, every page of the book you're writing, every cut of the video you're editing — is *modulated* onto that math the way music is modulated onto a radio wave, except the modulation is a coordinate, the coordinate is on every device you sync to, and the manifold itself is something no government and no corporation has standing to touch.
 
 The platforms — Bluesky, YouTube, Netflix, your cloud drive — are receivers tuned to a slice of the same math. They can stop receiving any time. The math keeps existing.

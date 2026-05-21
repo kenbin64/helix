@@ -66,6 +66,8 @@ Put plainly: CPU and GPU are doing math, not "handling media directly." They eva
 
 That math is also the decision engine: HELIX can derive logic gates, truth tables, regex-style pattern flow, determination graphs, and decision trees from `z = x · y` inflection points, contours, coordinate regions, and angles.
 
+This is also why people say the manifold can "hold more than atoms in the universe": they mean addressable coordinate states, not physical atoms. Lock-and-key is native here: a key is valid when its coordinate lands inside the gate-defined region.
+
 The platforms — Bluesky, Mastodon, YouTube, your cloud drive — are receivers tuned to a slice of the same math. They can stop receiving any time. The math keeps existing. See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and §12 for the Mirror Principle that makes this concrete.
 
 Operationally, this means HELIX continuously mirrors every platform you connect, every folder you point it at, and every device you sync to, into one local ledger. You then interact with the *mirror*, not the platforms. Platforms become renderers; your life lives on the manifold. A ban, a deletion, an outage, the platform ceasing to exist — none of it touches what's on the manifold.

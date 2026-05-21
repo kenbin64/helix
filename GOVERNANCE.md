@@ -245,6 +245,8 @@ This is the operational extension of §6 into the third-party domain: for *your*
 
 In HELIX geometry, the Star of David seal (six saddle orientations around SPARK) and the operation `z = x · y` together define the **7 degrees to completion**: SPARK + six manifold faces (MIRROR, RELATION, FORM, LIFE, MIND, COMPLETION). Completion is not outside the manifold; it is the seventh observed degree of the same manifold motion.
 
+Capacity note (lock-and-key semantics): the claim that `z = x · y` can "hold more than atoms in the universe" is interpreted as **addressable state capacity**, not physical atoms-in-storage. With finite digital coordinates, state count grows combinatorially; for example, two 128-bit coordinates produce up to `2^256` pair states, which exceeds common estimates for atoms in the observable universe (~`10^80`). HELIX uses this space as a logic substrate: gate predicates decide admissible regions, and lock/key checks are coordinate membership tests over those regions.
+
 The requirement for HELIX implementations is explicit:
 
 1. **Logic gates** may be realized as geometric predicates over regions on Relation/Form surfaces (thresholded sign, magnitude, and directional tests), not only as hand-written boolean branches.

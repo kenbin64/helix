@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.9",
+    "version": "0.0.10",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours); v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates); v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -63,6 +63,22 @@
       "§0",
       "§8",
       "§11",
+      "§14"
+    ]
+  },
+  "capacity_semantics": {
+    "reference": "GOVERNANCE.md §14 capacity note",
+    "one_sentence": "'More than atoms in the universe' refers to addressable coordinate-state capacity, not physical matter storage.",
+    "numeric_anchor": {
+      "example_coordinate_precision": "x and y as 128-bit coordinates",
+      "pair_state_count": "2^256",
+      "comparison": "2^256 exceeds common atom-count estimates for the observable universe (~10^80)"
+    },
+    "lock_and_key": "a lock is a gate predicate on manifold coordinates; a key is any coordinate tuple satisfying that predicate",
+    "logic_relation": "gate composition over coordinate regions is the native mechanism for allow/deny, classify, and route",
+    "derives_from": [
+      "§0",
+      "§12",
       "§14"
     ]
   },
