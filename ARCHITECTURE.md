@@ -1,12 +1,25 @@
 # HELIX Architecture
 
 > **Status:** v0 spec — locked design, pre-implementation.
-> **Audience:** the implementer (you, future-you, contributors at v1.0).
-> **Read [`MANIFESTO.md`](MANIFESTO.md) first.** This document explains *how* the manifesto's promises are kept by construction.
+> **Audience:** the implementer (you, future-you, contributors).
+> **Read order:** [`MANIFESTO.md`](MANIFESTO.md) for promises → [`GOVERNANCE.md`](GOVERNANCE.md) for axioms → this document for the how → [`helix.manifold.json`](helix.manifold.json) for the formal spec.
+> **Authority:** for intent conflicts, `GOVERNANCE.md` wins. For structural conflicts, `helix.manifold.json` wins. This document mediates between them in prose.
 
 ---
 
-## §0 — The Geometry, Not The Wave
+## §0 — The Trinity (from `GOVERNANCE.md`)
+
+Everything below presupposes the three constitutional axioms. Implementers must internalize them before reading further; nothing in this document makes sense otherwise.
+
+- **§α — Observer Axiom.** A point of reference creates a dimension. The dimension is the totality of what can be beheld from that point of reference. Every API call, every UI view, every substrate occupies a vantage; coordinates are vantage-relative; there is no global view.
+- **§β — Dimensional Programming Axiom.** Observe, do not instantiate. Coordinates exist in potential and are addressed, not created. The product `z = x · y` is given for free by the manifold's mathematics. HELIX has no constructors, no allocators, no schema, no class hierarchy, no state mutation.
+- **§0 — Prime Axiom.** `z = x · y`. Then `z` becomes the next `x` (§11 bijection). This is the *one* operation. Every visible behavior is composed of `step(x, y, surface)` at different surfaces, from different vantages.
+
+**Stand somewhere. Look at a pair. The product is given.** Everything below is a consequence.
+
+---
+
+## §0.1 — The Geometry, Not The Wave
 
 Every system that came before HELIX is **radio**: a transmitter pushes a signal through a medium to a receiver. Centralized social media, federated social media, message buses, webhooks, pub/sub, RPC — all radio. The information is *in transit*. Lose the transmitter and the signal ceases to exist.
 
@@ -84,9 +97,9 @@ The UI (`shell`) is not a substrate — it is the **renderer of last resort** an
 ```
 helix/
 ├── crates/
-│   ├── helix-core/        # frame loop, registry, surface contracts
+│   ├── helix-core/        # Coord, Vantage, Surface, step(), observe(), Registry, frame loop
 │   ├── helix-identity/    # Ed25519, Shamir, age tiers, mDL verifier
-│   ├── helix-ledger/      # SQLite encrypted, CRDT (Automerge), blake3 CIDs
+│   ├── helix-ledger/      # SQLite encrypted, CRDT (Automerge), blake3 CIDs, HUID + cid_salt
 │   ├── helix-ingest/      # one sub-crate per source format
 │   │   ├── facebook/      # DTYI ZIP → ledger
 │   │   ├── instagram/
@@ -96,9 +109,12 @@ helix/
 │   ├── helix-mesh/        # libp2p, Kademlia DHT rendezvous, BLE+mDNS LAN
 │   ├── helix-oracle/      # llama.cpp bindings, embedding pipeline
 │   ├── helix-publish/     # one sub-crate per platform
+│   ├── helix-provenance/  # OpenTimestamps batcher + verify CLI (Bitcoin anchor)
 │   └── helix-shell/       # Tauri 2.0 host
 └── ui/                    # Vanilla JS + WebGL2 + Web Audio API only — no frameworks
 ```
+
+v0.1 ships a subset of these crates (see [`decisions/0001-v01-scope.md`](decisions/0001-v01-scope.md)).
 
 ### Storage
 
@@ -265,12 +281,14 @@ Per ButterflyFX doctrine, magic numbers are forbidden. Where HELIX needs a const
 
 ---
 
-## §8 — Walk-away plan (Continuity)
+## §8 — Open source from day 0; walk-away plan (Continuity)
+
+**Apache 2.0 from the first commit, not from v1.0.** The threat model (§7) names "Us (the publisher)" as the first adversary. Mitigating that adversary requires reproducible builds and audit-from-day-zero. Closed source until v1.0 mitigates nothing. See [`decisions/0002-economic-model.md`](decisions/0002-economic-model.md) for the full economic reasoning.
 
 At v1.0 launch:
 
-1. Source published under **Apache 2.0** on a new repo (`kenbin64/helix`).
-2. A **Continuity Fund** (target: 3 years of part-time security maintenance) is set aside from initial sales.
+1. Source is already published under **Apache 2.0** (since the first commit). The v1.0 milestone is a stability promise, not a licensing event.
+2. A **Continuity Fund** (target: 36 months of part-time security maintenance) has been accumulating from pre-orders.
 3. A **trustee group** (3–5 named individuals) holds the dead-man's-switch: if the author does not sign a quarterly liveness commit, repo ownership transfers to the trustees.
 4. Build infrastructure is reproducible and documented: anyone with the source can produce a byte-identical binary to the one HELIX downloads.
 5. **No central license server exists to shut down.** Walking away costs the running installs nothing.
@@ -279,11 +297,105 @@ The author's promise: ship it, fix critical bugs for 12 months, then I am gone. 
 
 ---
 
+## §3.1 — Authorship Anchoring (OpenTimestamps → Bitcoin)
+
+Every `x` published through HELIX has its `blake3` CID included in the next OpenTimestamps (OTS) batch. OTS aggregates submitted hashes into a Merkle tree, anchors the root in a Bitcoin transaction within ~24 hours, and returns an `.ots` proof file containing the inclusion path and the Bitcoin block height.
+
+**Properties:**
+
+- **Cost to the user: zero.** OTS is a free, RFC-track, community-operated service. HELIX is a client, not a contributor to its operating costs.
+- **Cost to HELIX (the publisher): zero ongoing.** HELIX runs no OTS infrastructure. It batches submissions client-side and submits to public OTS calendars.
+- **Verification is offline.** Once the `.ots` proof is fetched and stored alongside the `x`, verification requires only the Bitcoin block headers (which any Bitcoin node provides, including public block-explorer APIs as a degraded mode).
+- **No identity leakage to OTS.** Only the CID (a `blake3` hash of encrypted payload) is submitted. The OTS calendar operators see uncorrelatable random-looking bytes.
+
+**Crate:** `helix-provenance`. The crate exports:
+
+```rust
+pub fn batch_anchor(cids: &[Cid]) -> Result<BatchId>;
+pub fn fetch_proof(batch: BatchId) -> Result<OtsProof>;
+pub fn verify(cid: Cid, proof: &OtsProof) -> Result<BitcoinBlockRef>;
+```
+
+**Scheduler:** anchoring is opportunistic and idempotent. A background task on `helix-core`'s frame loop batches pending CIDs every Fibonacci tier (max delay: 21 minutes for hot xs, longer for backfill). Failure to anchor is non-fatal and retries indefinitely; the `x` is fully valid on the ledger regardless of anchor state.
+
+**User-facing surface:** every entry's detail view shows its anchor state: "pending", "anchored to block N (verified)", or "anchor verification failed (retry?)".
+
+---
+
+## §3.2 — Untraceable Addressing (HUID + Salted CID)
+
+A naive content-addressed system leaks two things: (a) which entries a user holds (anyone with the CID can probe presence), and (b) cross-user correlation (the same content held by two users produces the same CID).
+
+HELIX addresses this with two layers:
+
+### Layer 1: per-vault salt
+
+At vault creation, `helix-identity` generates a random 32-byte `cid_salt` and stores it inside the encrypted vault. All HELIX CIDs are computed as:
+
+```
+cid = blake3(cid_salt || encrypted_payload)
+```
+
+Two users holding identical underlying content produce different CIDs because their salts differ. CIDs are uncorrelatable across vaults.
+
+### Layer 2: HUID (HELIX Unique IDentifier)
+
+For surfaces that must be addressable from outside the vault (e.g., reply-watcher pulling Bluesky responses to a previously-published `x`), HELIX uses a HUID:
+
+```
+huid = blake3(cid_salt || "huid-v1" || canonical_cid_of_published_form)
+```
+
+where `canonical_cid_of_published_form` is the hash of the *plaintext as published to the destination platform*. The HUID is then stored alongside the platform-specific post-ID in `publishers.surface`. The reply-watcher polls for replies-to-`platform_post_id` and tags incoming `x`s with the HUID for parent-linkage. **The HUID is never the plaintext CID.** An adversary who knows the platform post-ID cannot reverse-engineer the vault's internal CID, nor link the HUID to any other HUIDs in the same vault, without the salt.
+
+**Invariants:**
+
+- The salt never leaves the encrypted vault.
+- HUIDs are noise to anyone without the salt.
+- HUIDs are deterministic-from-salt inside the vault, enabling consistent local indexing.
+- HUIDs are stable across re-installs as long as the vault (with its salt) is restored.
+
+---
+
+## §3.3 — Entry Schema (the `x`)
+
+Every entry in the ledger conforms to the same schema, regardless of substrate of origin:
+
+```rust
+pub struct Entry {
+    pub cid: Cid,                       // salted blake3 of encrypted_payload (§3.2)
+    pub huid: Option<Huid>,             // present iff entry has been published externally
+    pub kind: u32,                      // user-defined; HELIX core does not enumerate types
+    pub timestamp: i64,                 // milliseconds since epoch, local clock at observation
+    pub geo: Option<GeoPoint>,          // optional WGS84 (lat, lon, accuracy_m)
+    pub parent_cid: Option<Cid>,        // for reply/quote/derivation chains
+    pub source_ptr: Option<SourcePtr>,  // pointer to corporate source if ingested (§6 of GOVERNANCE)
+    pub signed_by: Ed25519Sig,          // signature over (cid, kind, timestamp, parent_cid)
+    pub encrypted_payload_ref: BlobRef, // LMDB key into the sidecar blob store
+}
+
+pub enum SourcePtr {
+    Facebook { dtyi_path: String, entry_id: String },
+    Instagram { export_path: String, media_id: String },
+    Gmail { mbox_path: String, message_id: String },
+    Bluesky { at_uri: String },
+    Mastodon { instance: String, status_id: String },
+    Url(String),                        // generic web reference
+    Internal,                           // composed in HELIX, no external source
+}
+```
+
+Note: `kind` is an opaque `u32` chosen by the writing substrate or application. HELIX core does not enforce a closed type set, in keeping with §β (no schema). Apps built atop HELIX may publish their own kind registries; HELIX itself only treats `kind` as an index key.
+
+---
+
 ## §9 — What this document is not
 
-- Not a roadmap (see `ROADMAP.md` when it exists).
+- Not a roadmap (see [`decisions/0001-v01-scope.md`](decisions/0001-v01-scope.md) for v0.1 scope).
 - Not API documentation (see crate-level `///` rustdoc).
 - Not a sales pitch (see [`MANIFESTO.md`](MANIFESTO.md)).
+- Not the constitutional doctrine (see [`GOVERNANCE.md`](GOVERNANCE.md)).
 - Not the formal spec — that is [`helix.manifold.json`](helix.manifold.json), which this document explains in prose.
 
 If this document and `helix.manifold.json` disagree, **the JSON wins**. Update this doc.
+If this document and `GOVERNANCE.md` disagree on *intent*, **`GOVERNANCE.md` wins**. Update this doc.

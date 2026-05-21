@@ -8,25 +8,26 @@
 
 ## Read these, in this order
 
-1. [`MANIFESTO.md`](MANIFESTO.md) — the promises. Public-facing. Read first.
-2. [`ARCHITECTURE.md`](ARCHITECTURE.md) — how the promises are kept by construction.
-3. [`helix.manifold.json`](helix.manifold.json) — the formal spec. Source of truth.
-4. [`LICENSE.md`](LICENSE.md) — Apache 2.0 + the perpetual-license addendum.
+1. [`MANIFESTO.md`](MANIFESTO.md) — the promises. Public-facing. Caveman-readable. Start here.
+2. [`GOVERNANCE.md`](GOVERNANCE.md) — the constitutional axioms (§α, §β, §0, §1–§11). The doctrine.
+3. [`ARCHITECTURE.md`](ARCHITECTURE.md) — how the promises are kept by construction.
+4. [`helix.manifold.json`](helix.manifold.json) — the formal spec. Source of truth for structure.
+5. [`LINEAGE.md`](LINEAGE.md) — what HELIX inherits from the Tiresias prototype.
+6. [`LICENSE.md`](LICENSE.md) — Apache 2.0 (from the first commit) + the perpetual-license addendum.
+7. [`decisions/`](decisions/) — locked decision records (methodology, v0.1 scope, economic model).
 
-If `ARCHITECTURE.md` and `helix.manifold.json` disagree, **the JSON wins**.
+**Authority:**
+- For *intent* conflicts, `GOVERNANCE.md` wins.
+- For *structural* conflicts, `helix.manifold.json` wins.
+- `ARCHITECTURE.md` mediates in prose; update it when either wins.
 
 ---
 
 ## Status
 
-**v0 — spec-locked, pre-implementation.**
+**v0.0.2 — lock-set sealed, pre-implementation.**
 
-There is no code yet. There is a complete, internally consistent design. Before any Rust is written, the spec must survive review by:
-
-- one cryptographer (review §3 + §7 of `ARCHITECTURE.md`),
-- one P2P/libp2p practitioner (review §2 + §4),
-- one child-safety lawyer (review §3 age-tier mechanics),
-- one user who has lived through a deplatforming (review `MANIFESTO.md` against their experience).
+Doctrine complete. Source open from the first commit (Apache 2.0). Implementation has not yet begun; v0.1 scope is locked in [`decisions/0001-v01-scope.md`](decisions/0001-v01-scope.md).
 
 ---
 
@@ -52,4 +53,4 @@ Every system before HELIX is **radio**: a transmitter pushes a signal through a 
 
 HELIX is **geometry**. Information is a coordinate on a manifold, not a signal in flight. Nobody owns a coordinate. Nobody can subpoena `z = x · y`.
 
-See `ARCHITECTURE.md §0` for what falls out of that.
+See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and `ARCHITECTURE.md` §0.1 for the implementation consequence.

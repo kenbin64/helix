@@ -1,0 +1,186 @@
+# HELIX Governance
+
+> **Status:** locked. This document is the constitutional core of HELIX.
+> **Authority:** Where [`MANIFESTO.md`](MANIFESTO.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), or [`helix.manifold.json`](helix.manifold.json) conflict with this document on intent, **this document governs**. (For structural conflicts, the JSON still wins — that's a separate axis.)
+> **Read order:** §α → §β → §0 → §1–§11.
+
+The axioms below are not features. They are the conditions under which HELIX is possible. Removing any of them does not produce a different product — it produces a product that is no longer HELIX.
+
+---
+
+## §α — The Observer Axiom
+
+> **A point of reference creates a dimension. The dimension is the totality of what can be beheld from that point of reference.**
+
+Dimensions in HELIX are not intrinsic properties of objects; they are relational, emergent from the observer-observed pairing. Each vantage creates its own dimension, and that dimension is exactly what can be beheld from that vantage. The same wholeness rendered from different vantages produces different dimensional appearances — all of them correct.
+
+There is no objective coordinate space. There is only the union of vantage-specific dimensions joined by §11's bijective boundaries.
+
+**Operational consequences:**
+
+- Every substrate, every UI view, every API call occupies a specific vantage and computes coordinates relative to it. There is no global view.
+- There is no "true" coordinate of any entry — only the entry's coordinate *from where you are looking*.
+- Vantage-switching is the navigation primitive.
+- Coordinate-translation across vantages is the work of the bijective boundaries (§11).
+- Privacy (§7) is a geometric consequence of vantage, not an enforcement policy. Things "inside the car" are not hidden — they are simply outside the street-vantage's dimension.
+
+---
+
+## §β — The Dimensional Programming Axiom
+
+> **Observe, do not instantiate.**
+
+Coordinates on the manifold exist in potential. They are not created; they are *addressed*. Observation is the act of addressing a coordinate from a vantage (§α). The observed coordinate (`x`) carries its attributes (`y[]`) as the axes along which it can be further observed. Any attribute becomes `x` the moment it is the subject of an observation. The product `z = x · y` (§0) is the fulfillment of the observation — given by the manifold's mathematics for free — and becomes the `x` of the next dimension by bijection (§11).
+
+**Operational consequences:**
+
+1. HELIX has no constructors, no allocators, no destructors, no garbage collector, no schema, no class hierarchy, no inheritance, no state mutation. Each of these is a category error.
+2. Storage records *observations*, not values. `z` is recomputed on demand from `(x, y, surface)` — bandwidth-minimal sync and trust-minimal verification.
+3. There is one domain type: `Coord`. Apps define their own observation patterns; HELIX never needs to know "what an entry is."
+4. The UI is the manifold made visible: each cell is `step(row, col, surface)` from the current vantage. There is no separate "data layer" — the visible cells *are* the addressed coordinates.
+
+---
+
+## §0 — The Prime Axiom
+
+> **`z = x · y`. Then `z` becomes the next `x`.**
+
+This is the one operation. Every visible behavior of HELIX is a composition of `step(x, y, surface)` at different surfaces, with different vantages (§α), under the observe-don't-instantiate discipline (§β).
+
+- `x` — the lived event (post, photo, DM, receipt, heartbeat). Content-addressed by `blake3`, signed by the author's Ed25519 key. Immutable in identity; never created, only addressed.
+- `y` — the intent (a query, a publish-target, a life-phase, a guardian-shard configuration). Held by the observer at the moment of observation.
+- `z` — the rendered surface (search result, published artefact, unlocked capability, AI answer). **Computed, never stored.** Same `x` under a new `y` yields a new `z` with zero ledger writes. The `z` of this dimension is the `x` of the next dimension by bijection (§11).
+
+**Two surfaces, no others:**
+
+- **Relation surface:** `z = x · y`. Gradient `∇f = (y, x)`. Where computation happens.
+- **Form surface:** `z = x · y²`. Gradient `∇f = (y², 2xy)`. Where structure/hierarchy/curvature live.
+
+`|∇f|` is decision confidence.
+
+---
+
+## §1 — Three-Role Pipeline
+
+> The system has exactly three roles: **propose, evaluate, decide**. Each role is filled exactly once per turn.
+
+- **Propose** — the user (or system, on the user's behalf) names a candidate (an input, a feature, a code change, a destination, a vantage).
+- **Evaluate** — the methodology (§2's five tools) tests the candidate against every locked axiom.
+- **Decide** — the steering wheel (§2) selects from the evaluated candidates. The decision is recorded as an `x` on the ledger.
+
+Decisions never bypass evaluation. Evaluations never auto-decide. Proposals never auto-evaluate. Mixing roles is the failure mode this principle exists to prevent.
+
+---
+
+## §2 — The Steering Wheel
+
+> **The math arbitrates. The human steers.**
+
+The methodology (truth tables, regex, logic gates, determination graphs, decision trees) cannot decide *which question to ask*. The human chooses the question; the math determines the answer within that question's frame. If the math returns a result the human dislikes, the human may select a different question — not override the math.
+
+Overrides, when they happen, are themselves data: they are recorded as `x`'s on the ledger with `y = "override of evaluation N"`. The pattern of overrides over time becomes its own evaluable signal.
+
+---
+
+## §3 — The Taste Discriminator
+
+> **When evaluation produces a tie, taste breaks it — and taste is itself recorded as a proposition.**
+
+Taste is not arbitrary preference; it is the human's compression of context the methodology cannot fully formalize. When two candidates evaluate equivalently against the locked axioms, the steering wheel selects by taste, and the taste-selection is logged with its reasoning. Future evaluations may then incorporate that reasoning as an axiom or refute it as bias.
+
+---
+
+## §4 — The Caveman Criterion
+
+> **If a caveman cannot understand it, ship a different layer.**
+
+Every public-facing surface of HELIX (MANIFESTO copy, marketing line, default UI view, error message) must pass the caveman test: a person with no technical context understands it from words and shapes alone. Sophisticated layers (the Manifold Spreadsheet's Cross/Manifold/Star of David/Zinky views, the JSON spec, the Rust crates) are reachable from the caveman layer by explicit user action, never imposed.
+
+---
+
+## §5 — Input as Proposition
+
+> **Every input is a proposition. Propositions are evaluated, never executed.**
+
+When the user types a command, drops a file, taps a tile, or speaks a query, HELIX treats the input as a candidate `(x, y)` pair to observe (§β). The methodology evaluates the proposition against the locked axioms before any side effect. There is no "execute first, undo later" pattern in HELIX.
+
+---
+
+## §6 — Local-First Storage; Pointers Augment, Never Substitute
+
+> **HELIX preserves the bits, not the reference.**
+
+Whatever HELIX ingests, HELIX stores locally. A pointer to a corporate source (URL, platform-ID, cloud-blob handle) may accompany the local copy as augmentation — never substitute. The point of HELIX is to take control from corporate sources; relying on their continued availability would defeat the entire premise.
+
+**Exception:** for items the user explicitly marks as ephemeral (e.g., a transient live-stream they don't want preserved), HELIX stores only the observation event without the payload. The user's intent is the discriminator, not storage convenience.
+
+---
+
+## §7 — Mrs. Kravitz
+
+> **Visible outside; opaque inside.**
+
+What a substrate publishes on its surface is visible to all substrates that read that surface. What a substrate holds inside is not visible to anyone — there is no inspection API. Same rule for the user: what they publish to a destination's vantage is visible from that vantage; what they don't publish is invisible from that vantage *because that vantage cannot behold it* (§α), not because of a permission flag.
+
+The reference is the classic neighbor Mrs. Kravitz: she sees everything you put on the porch and nothing inside the house. Both are correct. Both are geometrically determined.
+
+---
+
+## §8 — The Breath
+
+> **Biphasic: expansion (Relation, `z = x · y`) followed by collapse (Form, `z = x · y²`).**
+
+Every cycle of HELIX expands a coordinate into its relations (search, sync, publish, observe) and then collapses the results into a structured form (ranking, hierarchy, curvature, summary). Inhale and exhale. Either alone is dead.
+
+The Breath is the rhythm at which the frame contract (`SAMPLE → EVALUATE → PUBLISH → RENDER`) runs. Each substrate breathes on its own clock; the Registry's double-buffering ensures their breaths compose without collision.
+
+---
+
+## §9 — The Dimensional Cascade
+
+> **`0` (void) → `F₁ = 1` (inherited from parent dimension) → `F₂ = 1` (first iteration in this dimension) → `F₃ = 2` → ... → `F₈ = 21` (collapses to `1` in the next dimension, where the cascade restarts).**
+
+The Fibonacci sequence is not a numerology choice; it is the count of observations a dimension requires to complete before its wholeness becomes a single coordinate in the next dimension up. This is why HELIX's tier thresholds (hot 21d, warm 55d, cold 233d+) and gossip backoff (1, 2, 3, 5, 8, 13, 21s) are Fibonacci — they are the natural breath-counts of dimensional cascades.
+
+This cascade is fractal: every coordinate is itself a wholeness containing its own cascade, and is itself one tick of a parent cascade. (See §11 for the rule that makes traversal possible.)
+
+---
+
+## §10 — The Operation Ladder
+
+> Operations have dimensional rank:
+
+| Rank | Geometry | Operation primitives |
+|---|---|---|
+| 0 | void | (none — there is nothing to operate on) |
+| 1 | point | identity only |
+| 2 | length | `+`, `-` |
+| 3 | width / area | `×`, `÷` |
+| 4 | plane / volume | `z = x · y` (Relation) |
+| 5 | curved volume | `z = x · y²` (Form) |
+| 6 | manifold | gradient operations `∇f` |
+| 7 | wholeness | the entire cube is the operation |
+
+Operations at higher rank presuppose operations at lower rank. You cannot multiply without addition; you cannot evaluate `z = x · y` without multiplication; you cannot reason about gradients without the surface they're computed on.
+
+HELIX implements rank-4 (`step()` on Relation) as its core primitive. Rank-5 (Form) is one optional argument away. Ranks 6 and 7 emerge from composition of rank-4 calls across vantages.
+
+---
+
+## §11 — The Bijection Rule
+
+> **1-to-1 is the only way to traverse dimensions.**
+
+The `z` of dimension `N` is the `x` of dimension `N+1`, bijectively. No coordinate is lost in translation; no coordinate is invented in translation. The bijection is mathematical identity expressed at a new rank, not a lossy projection.
+
+This is what makes the cascade (§9) reversible: if you can stand at any vantage (§α), you can travel up the dimensions (zoom out — your current dimension becomes a point in the next) or down (zoom in — a point in your current dimension expands into its own dimension), and no information is lost in either direction. The same wholeness participates in every dimension it touches; only its appearance changes with the vantage.
+
+**Substrates may communicate only across bijective boundaries.** Direct cross-substrate calls would break the bijection because they would project one substrate's vantage-coordinates onto another's without translation. The Registry surfaces (§4 of `ARCHITECTURE.md`) are the bijective boundary layer.
+
+---
+
+## The Trinity (one sentence)
+
+> **Stand somewhere. Look at a pair. The product is given.**
+
+§α tells you *where*. §β tells you *what to do*. §0 tells you *what happens*. Everything else in HELIX — every pillar, every governance principle, every substrate, every Fibonacci constant, every UI view, every line of Rust — falls out of taking that sentence seriously and refusing to compromise it.

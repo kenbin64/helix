@@ -54,10 +54,30 @@ the more user-favorable provision controls.
        exchange for fees remain bound by the Apache 2.0 license terms,
        including attribution.
 
-4. REFUNDS
-   4.1 Within thirty (30) days of purchase: full refund, no questions asked.
-   4.2 After thirty (30) days: no refund. The license remains valid in
-       perpetuity regardless.
+4. REFUNDS — MECHANICALLY IMPOSSIBLE BY ARCHITECTURAL DESIGN
+   4.1 The author operates no license server, no payment-linked account, no
+       identity-to-purchase mapping, and no telemetry endpoint by which a
+       specific installed copy could be associated with a specific payment.
+   4.2 There is therefore no record on the author's side to which a refund
+       could be applied that would also disable the installed copy. The
+       installed copy was never enabled by a server-side flag; it cannot be
+       disabled by removing one.
+   4.3 The author consequently offers no refunds, not as a discretionary
+       policy but as a direct consequence of the zero-knowledge architecture
+       described in §5 of this addendum and in `ARCHITECTURE.md`.
+   4.4 A purchase under this addendum is, in operative effect, a donation
+       toward the author's continued development of HELIX and successor
+       works. The binary functions identically regardless of whether any
+       payment was made, kept, or subsequently reversed by the purchaser's
+       card issuer.
+   4.5 Payment processors may, at their sole discretion and under their own
+       terms of service, issue chargebacks. Such chargebacks have no effect
+       on the validity, scope, or perpetuity of the license granted under
+       §1, and no effect on the function of any installed copy. The author
+       commits to not contesting chargebacks initiated within thirty (30)
+       days of purchase, recognizing the user's right of recourse with their
+       financial institution even though the architecture cannot reciprocate
+       a refund of its own.
 
 5. ZERO-KNOWLEDGE COMMITMENT
    5.1 The author operates no service that, by design or accident, receives,
@@ -77,14 +97,16 @@ the more user-favorable provision controls.
        to reach into running installations.
 
 6. SOURCE AVAILABILITY AND WALK-AWAY
-   6.1 The complete source code is published under Apache 2.0 (above) at or
-       before the v1.0 release on a public code-hosting platform.
+   6.1 The complete source code is published under Apache 2.0 (above) from
+       the first public commit of the HELIX repository — not gated behind
+       a v1.0 milestone. Pre-release source is open from day zero.
    6.2 The author commits to critical-security-bug fixes for a minimum of
        twelve (12) months from the v1.0 release.
    6.3 After §6.2 expires, the author may walk away from active maintenance
-       at any time. A Continuity Fund (see ARCHITECTURE.md §8) funds at
-       least thirty-six (36) months of security maintenance by a named
-       trustee group following walk-away.
+       at any time. A Continuity Fund (see ARCHITECTURE.md §8 and
+       decisions/0002-economic-model.md) funds at least thirty-six (36)
+       months of security maintenance by a named trustee group following
+       walk-away.
    6.4 A dead-man's-switch transfers repository ownership to the trustee
        group if the author fails to sign a quarterly liveness commit.
 

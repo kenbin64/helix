@@ -3,33 +3,198 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.0",
+    "version": "0.0.2",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "spec-locked, pre-implementation",
-    "authority": "MANIFESTO.md and ARCHITECTURE.md govern intent; this file governs structure. On disagreement, this file wins."
+    "status": "lock-set sealed, pre-implementation",
+    "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
-
+  "trinity": {
+    "observer_axiom": "A point of reference creates a dimension. The dimension is the totality of what can be beheld from that point of reference. (GOVERNANCE.md §α)",
+    "dimensional_programming_axiom": "Observe, do not instantiate. Coordinates exist in potential and are addressed, not created. z = x*y is given for free by the manifold's mathematics. No constructors, no allocators, no schema, no class hierarchy, no state mutation. (GOVERNANCE.md §β)",
+    "prime_axiom": "z = x * y; then z becomes the next x by bijection. This is the one operation. Every visible behavior is composition of step(x, y, surface) at different surfaces from different vantages. (GOVERNANCE.md §0)",
+    "one_sentence": "Stand somewhere. Look at a pair. The product is given."
+  },
+  "governance": {
+    "reference": "GOVERNANCE.md",
+    "principles": [
+      {
+        "id": "§1",
+        "name": "Three-Role Pipeline",
+        "summary": "propose, evaluate, decide — each filled exactly once per turn"
+      },
+      {
+        "id": "§2",
+        "name": "The Steering Wheel",
+        "summary": "the math arbitrates; the human steers; overrides are recorded as data"
+      },
+      {
+        "id": "§3",
+        "name": "The Taste Discriminator",
+        "summary": "ties broken by taste; taste itself logged as proposition"
+      },
+      {
+        "id": "§4",
+        "name": "The Caveman Criterion",
+        "summary": "public-facing layers must be understood without technical context"
+      },
+      {
+        "id": "§5",
+        "name": "Input as Proposition",
+        "summary": "every input is a proposition; propositions are evaluated, never executed"
+      },
+      {
+        "id": "§6",
+        "name": "Local-First Storage",
+        "summary": "HELIX preserves the bits, not the reference; pointers augment, never substitute"
+      },
+      {
+        "id": "§7",
+        "name": "Mrs. Kravitz",
+        "summary": "visible outside, opaque inside; geometric consequence of vantage, not enforcement"
+      },
+      {
+        "id": "§8",
+        "name": "The Breath",
+        "summary": "biphasic: expansion (Relation z=xy) + collapse (Form z=xy²)"
+      },
+      {
+        "id": "§9",
+        "name": "The Dimensional Cascade",
+        "summary": "0 → F₁ → F₂ → … → F₈=21 collapses to 1 in next dimension"
+      },
+      {
+        "id": "§10",
+        "name": "The Operation Ladder",
+        "summary": "void/point/length/width/plane/volume/manifold/wholeness; ops require lower-rank ops"
+      },
+      {
+        "id": "§11",
+        "name": "The Bijection Rule",
+        "summary": "1-to-1 is the only way to traverse dimensions; z of N = x of N+1"
+      }
+    ]
+  },
+  "pillars": [
+    {
+      "id": 1,
+      "name": "Compose to many",
+      "summary": "write once, publish to many destinations, reply-watcher unifies returns"
+    },
+    {
+      "id": 2,
+      "name": "Deplatform-proof identity",
+      "summary": "Ed25519 key the user holds; platforms become rendering surfaces"
+    },
+    {
+      "id": 3,
+      "name": "Refund-impossibility",
+      "summary": "no license server means no way to brick a copy means no way to refund it; piracy tolerated"
+    },
+    {
+      "id": 4,
+      "name": "Authorship anchoring (OTS → Bitcoin)",
+      "summary": "every published x's CID anchored to Bitcoin via OpenTimestamps; free, RFC-track, ~24h"
+    },
+    {
+      "id": 5,
+      "name": "Untraceable addressing",
+      "summary": "per-vault salt + HUID; CIDs uncorrelatable across users, HUIDs noise to outsiders"
+    }
+  ],
+  "geometry": {
+    "figure": "unit cube with SPARK centroid",
+    "saddle_count": 6,
+    "saddle_equation": "z = x * y (six rotations inscribed on the six cube faces around centroid)",
+    "octant_count": 8,
+    "octant_use": "3-bit entry classification axes (e.g. signed/unsigned, internal/external, anchored/pending)",
+    "edge_count": 12,
+    "edge_use": "adjacency rule for substrate cross-connections; bans diagonal calls",
+    "total_elements": 7,
+    "element_breakdown": "1 centroid (SPARK) + 6 face-substrates (MIRROR, RELATION, FORM, LIFE, MIND, COMPLETION) = 7 = 7-layer dimensional helix",
+    "atomic_block": "3x3 (Zinky lattice); fundamental unit of perpendicular interlace; basis of dynamic visual identity",
+    "visual_identity": {
+      "static_seal": "Star of David (six saddles inscribed in unit cube, viewed front-on)",
+      "dynamic_motif": "Zinky (3x3 perpendicular lattice, animated to show activity/sync state)"
+    }
+  },
+  "addressing": {
+    "cid_algorithm": "blake3",
+    "cid_salted": true,
+    "cid_formula": "cid = blake3(cid_salt || encrypted_payload)",
+    "cid_salt_size_bytes": 32,
+    "cid_salt_storage": "inside encrypted vault, never leaves device",
+    "huid_formula": "huid = blake3(cid_salt || 'huid-v1' || canonical_cid_of_published_form)",
+    "huid_purpose": "external-surface address for reply-watcher correlation without leaking vault internals",
+    "properties": [
+      "two users with identical underlying content produce different CIDs (different salts)",
+      "HUIDs are uncorrelatable across users",
+      "HUIDs are stable across re-installs given vault restore (salt preserved)",
+      "adversary with platform post-ID cannot reverse-engineer vault CID without salt"
+    ]
+  },
+  "authorship_proof": {
+    "protocol": "OpenTimestamps (OTS)",
+    "anchor_chain": "Bitcoin block chain",
+    "latency_target_hours": 24,
+    "cost_to_user_usd": 0,
+    "cost_to_publisher_usd_ongoing": 0,
+    "helix_runs_ots_infrastructure": false,
+    "submission_data": "only the salted blake3 CID (uncorrelatable random-looking bytes to OTS calendars)",
+    "verification_mode": "offline once .ots proof is fetched; requires only Bitcoin block headers",
+    "failure_handling": "non-fatal; entry valid on ledger regardless of anchor state; retries indefinitely",
+    "crate": "helix-provenance",
+    "scheduler": "opportunistic Fibonacci-tier batching on helix-core frame loop"
+  },
+  "refund_impossibility": {
+    "principle": "refunds are mechanically impossible by architectural design, not policy",
+    "reasoning": "HELIX operates no license server, no payment-linked account, no identity-to-purchase mapping; no record exists on author's side to which a refund could be applied that would also disable the installed copy",
+    "chargeback_policy": "author commits to not contesting chargebacks within 30 days; chargebacks have no effect on license validity or binary function",
+    "piracy_policy": "explicitly tolerated; pirated binary is functionally identical to paid binary"
+  },
   "axioms": {
     "governing_equation": "z = x * y",
     "geometry_not_wave": "Information is a coordinate on a manifold, not a signal in a medium. There is no transmitter, no channel, no carrier. See ARCHITECTURE.md §0.",
     "identity": "Manifold = Expression + Attributes + Substrate",
     "substrate_isolation": "Substrates publish to and read from named surfaces only. No callbacks. No event bus. No queues. No direct calls.",
     "registry": "Single-writer per surface, multi-reader, double-buffered. Frame N writes are visible at frame N+1.",
-    "frame_order": ["SAMPLE", "EVALUATE", "PUBLISH", "RENDER"],
+    "frame_order": [
+      "SAMPLE",
+      "EVALUATE",
+      "PUBLISH",
+      "RENDER"
+    ],
     "frame_order_strictness": "Mandatory. A substrate that performs I/O on another substrate's surface during EVALUATE is broken.",
     "role_rotation": "x is a coordinate role, not a type. Any addressable thing can occupy x when observed. Yesterday's z becomes today's x.",
-    "point_states": ["Potential", "Null", "Manifest"],
+    "point_states": [
+      "Potential",
+      "Null",
+      "Manifest"
+    ],
     "proportions_source": "phi and Fibonacci only. No magic numbers.",
     "ui_stack": "Vanilla JS + WebGL2 + Web Audio API only. No frameworks."
   },
-
   "constants": {
     "phi": 1.6180339887498949,
     "golden_angle_rad": 2.3999632297286535,
     "golden_angle_deg": 137.50776405003785,
-    "fibonacci": [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610]
+    "fibonacci": [
+      1,
+      1,
+      2,
+      3,
+      5,
+      8,
+      13,
+      21,
+      34,
+      55,
+      89,
+      144,
+      233,
+      377,
+      610
+    ]
   },
-
   "surfaces": {
     "z_equation": {
       "x": "lived event (cid-addressed, signed)",
@@ -43,7 +208,6 @@
       "gradient": "del f = (y^2, 2xy)"
     }
   },
-
   "substrates": [
     {
       "n": 1,
@@ -51,8 +215,15 @@
       "id": "identity",
       "domain": "root keypair, shard custody, age-tier configuration, capability proofs",
       "owns_surface": "identity.surface",
-      "reads_surfaces": ["ui.input"],
-      "primitives": ["Ed25519", "Shamir 4-of-5 (Feldman-verifiable)", "BBS+ selective disclosure", "ISO/IEC 18013-5 mDL verifier"],
+      "reads_surfaces": [
+        "ui.input"
+      ],
+      "primitives": [
+        "Ed25519",
+        "Shamir 4-of-5 (Feldman-verifiable)",
+        "BBS+ selective disclosure",
+        "ISO/IEC 18013-5 mDL verifier"
+      ],
       "frame": {
         "SAMPLE": "ui.input for tier-transition triggers; mDL credential refresh",
         "EVALUATE": "verify shard threshold; compute capability_mask from tier and mDL proof",
@@ -60,10 +231,46 @@
         "RENDER": "none (identity has no pixels)"
       },
       "age_tiers": [
-        { "name": "Cradle",  "ages": "0-12",  "shards": { "guardian": 3, "child": 0, "recovery": 2 }, "capability": "read-only avatar; guardian curates ingestion; no publish" },
-        { "name": "Sapling", "ages": "13-15", "shards": { "guardian": 2, "child": 2, "recovery": 1 }, "capability": "co-signed publish; child-private journal (guardian cannot read)" },
-        { "name": "Sprout",  "ages": "16-17", "shards": { "guardian": 1, "child": 3, "recovery": 1 }, "capability": "self-publish; 24h guardian-veto on first publish to new platform" },
-        { "name": "Adult",   "ages": "18+",   "shards": { "guardian": 0, "child": 4, "recovery": 1 }, "capability": "full sovereignty; guardian shards cryptographically erased at ceremony" }
+        {
+          "name": "Cradle",
+          "ages": "0-12",
+          "shards": {
+            "guardian": 3,
+            "child": 0,
+            "recovery": 2
+          },
+          "capability": "read-only avatar; guardian curates ingestion; no publish"
+        },
+        {
+          "name": "Sapling",
+          "ages": "13-15",
+          "shards": {
+            "guardian": 2,
+            "child": 2,
+            "recovery": 1
+          },
+          "capability": "co-signed publish; child-private journal (guardian cannot read)"
+        },
+        {
+          "name": "Sprout",
+          "ages": "16-17",
+          "shards": {
+            "guardian": 1,
+            "child": 3,
+            "recovery": 1
+          },
+          "capability": "self-publish; 24h guardian-veto on first publish to new platform"
+        },
+        {
+          "name": "Adult",
+          "ages": "18+",
+          "shards": {
+            "guardian": 0,
+            "child": 4,
+            "recovery": 1
+          },
+          "capability": "full sovereignty; guardian shards cryptographically erased at ceremony"
+        }
       ],
       "transition_protocol": "shard reshuffle in volatile memory only; old shards overwritten and age-recipients rotated; ceremony recorded as signed x on ledger"
     },
@@ -73,14 +280,30 @@
       "id": "ingesters",
       "domain": "reflect external archives into the local ledger",
       "owns_surface": "ledger.inbound",
-      "reads_surfaces": ["identity.surface", "ui.input"],
+      "reads_surfaces": [
+        "identity.surface",
+        "ui.input"
+      ],
       "sources": [
-        "facebook_dtyi", "instagram", "tiktok", "x_twitter",
-        "google_takeout", "youtube", "gmail",
-        "imessage", "whatsapp", "discord", "reddit", "substack",
-        "browser_history", "screenshots", "camera_roll",
-        "apple_health", "google_fit",
-        "financial_csv_generic", "plaid_export"
+        "facebook_dtyi",
+        "instagram",
+        "tiktok",
+        "x_twitter",
+        "google_takeout",
+        "youtube",
+        "gmail",
+        "imessage",
+        "whatsapp",
+        "discord",
+        "reddit",
+        "substack",
+        "browser_history",
+        "screenshots",
+        "camera_roll",
+        "apple_health",
+        "google_fit",
+        "financial_csv_generic",
+        "plaid_export"
       ],
       "frame": {
         "SAMPLE": "scan import folders; poll source APIs where user has provided tokens",
@@ -96,8 +319,16 @@
       "id": "ledger",
       "domain": "append-only encrypted CRDT of every x. The canonical surface.",
       "owns_surface": "ledger.surface",
-      "reads_surfaces": ["ledger.inbound", "identity.surface"],
-      "primitives": ["SQLite + SQLCipher", "Automerge CRDT", "blake3 CIDs", "XChaCha20-Poly1305 per-record wrapped by age per-vault"],
+      "reads_surfaces": [
+        "ledger.inbound",
+        "identity.surface"
+      ],
+      "primitives": [
+        "SQLite + SQLCipher",
+        "Automerge CRDT",
+        "blake3 CIDs",
+        "XChaCha20-Poly1305 per-record wrapped by age per-vault"
+      ],
       "frame": {
         "SAMPLE": "drain ledger.inbound",
         "EVALUATE": "dedupe by CID; verify signatures; merge CRDT deltas",
@@ -116,8 +347,15 @@
       "id": "index",
       "domain": "structure and curvature over the ledger",
       "owns_surface": "index.surface",
-      "reads_surfaces": ["ledger.surface", "identity.surface"],
-      "primitives": ["SQLite FTS5", "sqlite-vec (HNSW)", "SQLite R-tree"],
+      "reads_surfaces": [
+        "ledger.surface",
+        "identity.surface"
+      ],
+      "primitives": [
+        "SQLite FTS5",
+        "sqlite-vec (HNSW)",
+        "SQLite R-tree"
+      ],
       "frame": {
         "SAMPLE": "diff ledger.surface for new/changed CIDs",
         "EVALUATE": "tokenize; embed; geo-index; temporal-bucket per Fibonacci tier (hot 21d, warm 55d, cold 233d+)",
@@ -131,8 +369,17 @@
       "id": "mesh",
       "domain": "time-curves of identity across devices",
       "owns_surface": "mesh.surface",
-      "reads_surfaces": ["identity.surface", "ledger.surface"],
-      "primitives": ["libp2p (Rust)", "QUIC + Noise XX", "Kademlia DHT (public IPFS)", "BLE + mDNS for LAN", "Automerge sync"],
+      "reads_surfaces": [
+        "identity.surface",
+        "ledger.surface"
+      ],
+      "primitives": [
+        "libp2p (Rust)",
+        "QUIC + Noise XX",
+        "Kademlia DHT (public IPFS)",
+        "BLE + mDNS for LAN",
+        "Automerge sync"
+      ],
       "frame": {
         "SAMPLE": "DHT announce + discover; LAN scan; receive peer deltas",
         "EVALUATE": "verify peer signatures; compute CRDT merge plan; Fibonacci backoff on unreachable peers",
@@ -147,8 +394,17 @@
       "id": "oracle",
       "domain": "gradient field over the index (on-device LLM)",
       "owns_surface": "oracle.surface",
-      "reads_surfaces": ["index.surface", "ledger.surface", "identity.surface", "ui.input"],
-      "primitives": ["llama.cpp (Rust bindings)", "default model: Phi-3.5-mini Q4 (~2 GB)", "user-swappable models"],
+      "reads_surfaces": [
+        "index.surface",
+        "ledger.surface",
+        "identity.surface",
+        "ui.input"
+      ],
+      "primitives": [
+        "llama.cpp (Rust bindings)",
+        "default model: Phi-3.5-mini Q4 (~2 GB)",
+        "user-swappable models"
+      ],
       "frame": {
         "SAMPLE": "ui.input query y",
         "EVALUATE": "slice index.surface at y; rank via z = x*y; for hierarchical/harmonic queries use z = x*y^2; stream tokens",
@@ -167,11 +423,22 @@
       "id": "publishers",
       "domain": "render canonical x to external platform y-surfaces; re-ingest the resulting z as a new x",
       "owns_surface": "publishers.surface",
-      "reads_surfaces": ["ledger.surface", "identity.surface", "ui.input"],
+      "reads_surfaces": [
+        "ledger.surface",
+        "identity.surface",
+        "ui.input"
+      ],
       "targets": [
-        "x_twitter", "bluesky", "mastodon", "nostr",
-        "linkedin", "substack", "rss_self_hosted",
-        "youtube", "tiktok", "instagram",
+        "x_twitter",
+        "bluesky",
+        "mastodon",
+        "nostr",
+        "linkedin",
+        "substack",
+        "rss_self_hosted",
+        "youtube",
+        "tiktok",
+        "instagram",
         "ipfs"
       ],
       "frame": {
@@ -181,9 +448,32 @@
         "RENDER": "publish-status UI"
       },
       "doctrine": "Publishers do not own posts; they render the user's coordinate onto a platform's surface. Banning a renderer does not move the coordinate."
+    },
+    {
+      "n": 8,
+      "layer": "PROVENANCE",
+      "id": "provenance",
+      "domain": "anchor authorship of every published x to the Bitcoin block chain via OpenTimestamps",
+      "owns_surface": "provenance.surface",
+      "reads_surfaces": [
+        "publishers.surface",
+        "ledger.surface"
+      ],
+      "primitives": [
+        "OpenTimestamps client (Rust)",
+        "Bitcoin block header verification"
+      ],
+      "frame": {
+        "SAMPLE": "diff publishers.surface and ledger.surface for newly-published xs lacking an anchor",
+        "EVALUATE": "batch pending CIDs per Fibonacci tier; submit to public OTS calendars; await proof",
+        "PUBLISH": "provenance.surface { cid, ots_proof_blob, bitcoin_block_ref, anchored_at, verified }",
+        "RENDER": "anchor-state badge in entry detail views (pending / anchored / verification failed)"
+      },
+      "infrastructure_we_run": "none. OTS is community-operated; HELIX is a client only.",
+      "cost": "zero to the user, zero ongoing to the publisher",
+      "doctrine": "Authorship is not asserted, it is anchored. The Bitcoin block chain is the most expensive cryptographic ledger humanity has built; OTS makes it free to ride."
     }
   ],
-
   "shell": {
     "id": "shell",
     "role": "renderer of last resort; not a substrate",
@@ -193,7 +483,6 @@
     "ui_stack": "Vanilla JS + WebGL2 + Web Audio API only",
     "binary_target_mb": 15
   },
-
   "loop_closure": {
     "description": "Output of COMPLETION becomes input of SPARK on the next turn. The user's life and the system's frames are the same helix.",
     "example": [
@@ -204,14 +493,28 @@
       "user writes reply x3 with parent_cid = x2 — publishers fan it out — loop continues"
     ]
   },
-
   "proportions": {
-    "phyllotactic_browse": { "angle": "2*pi/phi^2", "purpose": "occlusion-free event browse at any archive size" },
-    "reindex_tiers_days": { "hot": 21, "warm": 55, "cold_threshold": 233, "rule": "consecutive Fibonacci" },
+    "phyllotactic_browse": {
+      "angle": "2*pi/phi^2",
+      "purpose": "occlusion-free event browse at any archive size"
+    },
+    "reindex_tiers_days": {
+      "hot": 21,
+      "warm": 55,
+      "cold_threshold": 233,
+      "rule": "consecutive Fibonacci"
+    },
     "cache_shard_sizes_rule": "R * phi^-n to align with cache hierarchy",
-    "sync_backoff_seconds": [1, 2, 3, 5, 8, 13, 21]
+    "sync_backoff_seconds": [
+      1,
+      2,
+      3,
+      5,
+      8,
+      13,
+      21
+    ]
   },
-
   "threat_model_summary": {
     "us_the_publisher": "reproducible builds; Apache 2.0 source; Continuity Fund maintainer rotation",
     "hostile_state": "nothing to subpoena; we run no service touching content or metadata",
@@ -222,7 +525,6 @@
     "coercive_guardian": "child journal encrypted with child-only sub-key; guardian shards do not unlock it",
     "quantum_future": "dual-signing path with Dilithium/SLH-DSA from v2.0"
   },
-
   "non_goals": [
     "No service we operate ever touches user content or metadata.",
     "No license server. No kill switch. No activation. No phone-home.",
@@ -233,11 +535,14 @@
     "No webhooks. No relays we operate. No central index.",
     "No telemetry without per-event opt-in."
   ],
-
   "license_promise": {
     "purchase": "$30 one-time, perpetual, irrevocable, inheritable",
-    "refund_window_days": 30,
-    "source_at_v1": "Apache 2.0",
-    "walk_away": "after v1.0 + 12 months critical-bug support, author may walk; Continuity Fund + trustee dead-mans-switch keep security patches flowing"
+    "refund_window_days": 0,
+    "refund_mechanism": "none — architecturally impossible (see refund_impossibility block above)",
+    "chargebacks": "not contested within 30 days; no effect on license or binary",
+    "piracy": "tolerated; pirated binary is functionally identical to paid binary",
+    "source_at_v0": "Apache 2.0 from first public commit (not v1.0)",
+    "source_at_v1": "Apache 2.0 (already, since v0)",
+    "walk_away": "after v1.0 + 12 months critical-bug support, author may walk; Continuity Fund + trustee dead-mans-switch keep security patches flowing for 36+ months"
   }
 }
