@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.21",
+    "version": "0.0.22",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked + application package spec locked + rollout discipline locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked + application package spec locked + rollout discipline locked + legal-safe crypto data mining mode locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -312,6 +312,35 @@
       "§14",
       "§15",
       "0004-circuit-topology-proof.md"
+    ]
+  },
+  "legal_safe_crypto_data_mining": {
+    "reference": "decisions/0006-legal-safe-crypto-data-mining.md",
+    "status": "locked",
+    "allowed": [
+      "public blockchain and mempool analytics",
+      "lawful mining on operator-owned hardware/accounts",
+      "operator-owned wallet recovery"
+    ],
+    "prohibited": [
+      "unauthorized private-key recovery/search",
+      "unauthorized wallet access or fund movement",
+      "features intended to bypass ownership/access controls"
+    ],
+    "runtime_controls": [
+      "disabled by default behind explicit legal-safe mode toggle",
+      "user attestation on ownership and compliance obligations",
+      "high-risk requests denied with logged rationale"
+    ],
+    "required_proof_artifacts": [
+      "derivation",
+      "executable tests",
+      "reproducibility",
+      "falsification"
+    ],
+    "derives_from": [
+      "§15",
+      "rollout_discipline"
     ]
   },
   "trinity": {

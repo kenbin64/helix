@@ -324,3 +324,13 @@ Rollout discipline (claim-minimal, app-maximal):
 4. If demand spikes faster than proof/ops capacity, queue clients instead of widening doctrine.
 
 HELIX default posture: **small claims, big apps, staged release.**
+
+Legal-safe crypto analytics boundary:
+
+1. HELIX may analyze public blockchain data and mempool telemetry.
+2. HELIX may perform lawful block mining on operator-owned hardware/accounts.
+3. HELIX must never attempt unauthorized key recovery, wallet access, or fund movement.
+4. HELIX must never include features whose primary purpose is bypassing ownership or access controls.
+5. Any crypto-facing release must ship with jurisdiction, tax, and AML/KYC disclaimer surfaces.
+
+Default mode for this domain: **public-data analytics and lawful mining only.**
