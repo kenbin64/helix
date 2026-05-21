@@ -33,7 +33,16 @@ Doctrine complete. Source open from the first commit (Apache 2.0). Implementatio
 
 ## What HELIX is in one sentence
 
-A personal search engine for your digital life — that also **publishes** outward (compose once, send to many platforms), **organizes** inward (every post and every reply lands in your own encrypted, content-addressed ledger on your own device), and **searches** across both — for $30 once, source open from the first commit, no server in the middle.
+A personal search engine for your digital life — that also **publishes** outward (compose once, send to many platforms), **organizes** inward (every post you send, every reply you get, every timeline you read, and every document you drag in lands in your own encrypted, content-addressed ledger on your own device), and **searches** across all of it — for $30 once (free copies via comp code for family and beta testers), source open from the first commit, no server in the middle.
+
+## Who it's for first
+
+Two real people:
+
+- **The publisher** — writes a lot, posts to Bluesky and Mastodon, wants one inbox for replies and one search box for everything.
+- **The organizer** — new computer, years of unsorted documents, wants to drag the mess in, type a word, find the file.
+
+Same binary. Same UI. Different vantages on the same ledger.
 
 ## What HELIX is not
 
@@ -53,4 +62,4 @@ Every system before HELIX is **radio**: a transmitter pushes a signal through a 
 
 HELIX is **geometry**. Information is a coordinate on a manifold, not a signal in flight. Nobody owns a coordinate. Nobody can subpoena `z = x · y`.
 
-See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and `ARCHITECTURE.md` §0.1 for the implementation consequence.
+Operationally, this means HELIX continuously mirrors every platform you connect (Bluesky, Mastodon, …), every folder you point it at, and every device you sync to, into one local ledger. You then interact with the *mirror*, not the platforms. Platforms become renderers; your data lives on your hard drive. A ban, a deletion, an outage, the platform ceasing to exist — none of it touches what's on the manifold. See [`GOVERNANCE.md`](GOVERNANCE.md) §α–§0 for the constitutional axioms and §12 for the Mirror Principle that makes this concrete.

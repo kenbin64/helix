@@ -19,6 +19,26 @@ These are not three features. They are one motion seen from three vantages. You 
 
 That's the product. Everything else on this page is what falls out of it.
 
+## Who HELIX is for (first)
+
+**Two real people, both shipping with v0.1:**
+
+- **The publisher.** Writes a lot. Posts to Bluesky, Mastodon, maybe more. Wants one place to compose, one inbox for the replies, one search box for everything they ever said and everything anyone ever said back. Wants the timeline they *read* to be searchable too, not just the posts they *wrote*. Doesn't want a platform owning the canonical copy.
+
+- **The organizer.** New computer. Years of unsorted documents — scans, PDFs, recipes saved as Word docs, photos with no labels, receipts in random folders. Doesn't post to social media and doesn't want to. Wants to drag the mess into one window, type a word, find the document. That's it. That's the whole ask.
+
+HELIX is the same binary for both. The organizer never sees a social-media control because she never connected one. The publisher's compose box and the organizer's drag-drop zone are the same window, doing the same thing — *appending coordinates to a ledger* — just from different vantages.
+
+## How HELIX changes your relationship with the internet
+
+Right now, this is how it works: you open Bluesky. You read posts that live on Bluesky's servers. You write a post; it lives on Bluesky's servers. If Bluesky goes down, you can't read. If Bluesky bans you, you can't write. If Bluesky deletes a post, it's gone. Your digital life lives on someone else's hard drive, at someone else's pleasure.
+
+With HELIX, it works differently: you open HELIX. HELIX has *already* pulled down everything you would have seen on Bluesky — every post in your timeline, every reply to anything you wrote. You read locally. You write locally. HELIX then sends your post out to Bluesky in the background. **Your digital life lives on YOUR hard drive.** Bluesky is just one of the places where HELIX happens to be projecting your existence right now.
+
+Apply that to Mastodon, to every platform that gives data back, to the documents on your hard drive, to the photos on your phone. Then keep it all in sync across every device you own — your laptop, your tablet, your phone — without any server in the middle. That's HELIX.
+
+The consequence: a platform going down means HELIX still works. A platform banning you means HELIX still has everything you ever wrote there and everything anyone ever wrote to you there. A platform deleting a post means *the platform's copy* is gone — your copy is right where you left it. **Nothing that happens to a platform can take what is yours**, because what is yours was never on the platform in the first place. The platform was just a window your data was visible through for a while.
+
 ---
 
 ## How HELIX Thinks (or: The Car in the Parking Lot)
@@ -57,6 +77,8 @@ HELIX operates no license server, no payment-linked account, no identity-to-purc
 
 You pay $30 because the author needs to eat while shipping the next thing. The binary works regardless of whether the payment is ever made, kept, or reversed. **Piracy is tolerated**; we won't pursue you. We charge because we'd like to keep building. That's the entire economic story.
 
+**Free copies exist — by mechanism, not exception.** Family, friends, beta testers, and anyone the author chooses can receive a one-time *comp code* that unlocks the download with no payment. The code lives on the download server, not in the binary. Same SHA-256, same file, same forever-rights. The download server is the only place that ever knows a code was claimed; the binary itself can't tell whether it arrived via $30, comp code, or pirated copy — and that's exactly the point.
+
 ### 4. Authorship anchored to the Bitcoin block chain — for free, forever
 
 Every post you publish through HELIX has its `blake3` content-fingerprint included in the next OpenTimestamps batch, which anchors to the Bitcoin block chain within ~24 hours. **Cost to you: zero.** This is a free, RFC-track service we leverage, not a paid feature.
@@ -69,35 +91,17 @@ Every entry in your HELIX ledger gets a HUID (HELIX Unique IDentifier) computed 
 
 ---
 
-## What HELIX actually does
+## What HELIX actually does (v0.1, the minimum)
 
-A downloadable app for desktop, mobile, TV, and VR. It does five things, all of them locally on your own hardware:
+A single downloadable app for desktop. v0.1 ships the loop, end-to-end, for both personas:
 
-1. **Ingests your past** — Facebook, Instagram, TikTok, X, YouTube, Gmail, iMessage, WhatsApp, Discord, Reddit, Substack, browser history, camera roll, health data, financial CSVs. Hand it the export the platform is legally required to give you; HELIX absorbs it into your personal ledger.
+1. **Compose and publish** to Bluesky and Mastodon. Write once, send to many. (`helix-publish`)
+2. **Ingest** in three directions, all into the same ledger: replies that come back to your published posts, the home timelines you read on Bluesky/Mastodon, and local files/folders you drag into the window. (`helix-ingest`)
+3. **Organize** every inbound and outbound item as an encrypted, content-addressed entry in a local SQLite ledger. Untraceable from the outside (HUIDs over salted blake3); native and instant from the inside. (`helix-ledger`)
+4. **Search** across all of it with full-text search. Type a word, find the moment — whether it was a post you wrote, a reply you got, a thing someone in your timeline said, or a document on your hard drive. (`helix-ledger` FTS5)
+5. **Anchor authorship** of every post you publish to the Bitcoin block chain via OpenTimestamps, in the background, at zero cost to you. (`helix-provenance`)
 
-2. **Searches your life** — every post, every photo, every DM, every video, every receipt — instantly. Lexical search, semantic search ("the recipe Janet sent me in 2019"), geographic, chronological. Powered by an on-device AI that never sends a byte off your hardware.
-
-3. **Syncs across your own devices** — your phone, your laptop, your TV, your VR headset, your spouse's tablet. Direct device-to-device, end-to-end encrypted, no cloud in the middle. Works on your home network when the internet is down.
-
-4. **Publishes anywhere** — write once, deploy to X, Bluesky, Mastodon, LinkedIn, Substack, YouTube, TikTok, Instagram, your own RSS, IPFS. You own the canonical post. Platforms are rendering surfaces.
-
-5. **Protects your family** — four cryptographically-enforced tiers (Cradle / Sapling / Sprout / Adult) that gradually transfer authority from parent to child between birth and 18. Not a policy. Not a promise. Math.
-
----
-
-## What HELIX actually does
-
-A downloadable app for desktop, mobile, TV, and VR. It does five things, all of them locally on your own hardware:
-
-1. **Ingests your past** — Facebook, Instagram, TikTok, X, YouTube, Gmail, iMessage, WhatsApp, Discord, Reddit, Substack, browser history, camera roll, health data, financial CSVs. Hand it the export the platform is legally required to give you; HELIX absorbs it into your personal ledger.
-
-2. **Searches your life** — every post, every photo, every DM, every video, every receipt — instantly. Lexical search, semantic search ("the recipe Janet sent me in 2019"), geographic, chronological. Powered by an on-device AI that never sends a byte off your hardware.
-
-3. **Syncs across your own devices** — your phone, your laptop, your TV, your VR headset, your spouse's tablet. Direct device-to-device, end-to-end encrypted, no cloud in the middle. Works on your home network when the internet is down.
-
-4. **Publishes anywhere** — write once, deploy to X, Bluesky, Mastodon, LinkedIn, Substack, YouTube, TikTok, Instagram, your own RSS, IPFS. You own the canonical post. Platforms are rendering surfaces.
-
-5. **Protects your family** — four cryptographically-enforced tiers (Cradle / Sapling / Sprout / Adult) that gradually transfer authority from parent to child between birth and 18. Not a policy. Not a promise. Math.
+Later versions add the rest: cross-device sync (v0.2), on-device AI semantic search (v0.2), more publishers (v0.3+), platform-export ingesters (v0.3+), age tiers for family use (v0.3+). See `decisions/` for what's scoped when, and `decisions/0001-v01-scope.md` for the things deliberately *not* in v0.1 — the items that have sunk every prior project of this kind.
 
 ---
 

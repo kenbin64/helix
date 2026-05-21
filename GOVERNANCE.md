@@ -179,6 +179,25 @@ This is what makes the cascade (§9) reversible: if you can stand at any vantage
 
 ---
 
+## §12 — Local Primacy (The Mirror Principle)
+
+> **Platforms render. The local mirror is the truth.**
+
+Every external surface a user touches — Bluesky, Mastodon, an email account, a file server, a folder on disk, a camera roll, eventually any platform that gives data back — is continuously mirrored into the local ledger. After the initial backfill, **the user interacts with the mirror, not the platform.** Compose lands first in the local ledger and is then dispatched to platforms; replies, timelines, and external changes land first in the local ledger and are then surfaced to the user.
+
+The consequence: nothing a platform does to its copy can remove or alter the user's copy. A ban, a deletion, an outage, a corporate acquisition, a state subpoena served on the platform, the platform ceasing to exist — none of these touch what is on the manifold. The user's data is not "backed up from" the platform; **the platform's copy is one of the surfaces on which the user's data is currently rendered** (§α). HELIX inverts the conventional client-server relationship: the local ledger is the source, and the platforms are downstream renderers that HELIX synchronizes outward.
+
+**Operational consequences:**
+
+1. Every adapter in `helix-publish` writes the post to the local ledger *first*, then attempts dispatch. A dispatch failure leaves the post intact locally and queues retry; it never blocks the user.
+2. Every adapter in `helix-ingest` writes the inbound item to the local ledger *first*, then notifies the UI via the Registry. The UI never reads a platform directly.
+3. Cross-device sync (v0.2) is mirror-to-mirror over libp2p; platforms are never the synchronization substrate.
+4. The user's lived continuity is independent of any single platform's lifecycle. This is the engineering meaning of "deplatform-proof" — not "can republish elsewhere after the ban," but "the ban changes nothing about what the user owns or sees."
+
+This principle is the operational fusion of §α (vantage creates dimension — the user's vantage is the local ledger), §β (observe, do not instantiate — the platform is an observation surface, not a source of truth), and §6 (local-first storage — pointers augment, never substitute). It is the principle that distinguishes HELIX from every "personal client for X platform" that has ever existed.
+
+---
+
 ## The Trinity (one sentence)
 
 > **Stand somewhere. Look at a pair. The product is given.**

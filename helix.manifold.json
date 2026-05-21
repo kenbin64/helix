@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.2",
+    "version": "0.0.4",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed, pre-implementation",
+    "status": "lock-set sealed + scaffold compiling + mirror principle locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "trinity": {
@@ -13,6 +13,25 @@
     "dimensional_programming_axiom": "Observe, do not instantiate. Coordinates exist in potential and are addressed, not created. z = x*y is given for free by the manifold's mathematics. No constructors, no allocators, no schema, no class hierarchy, no state mutation. (GOVERNANCE.md §β)",
     "prime_axiom": "z = x * y; then z becomes the next x by bijection. This is the one operation. Every visible behavior is composition of step(x, y, surface) at different surfaces from different vantages. (GOVERNANCE.md §0)",
     "one_sentence": "Stand somewhere. Look at a pair. The product is given."
+  },
+  "mirror_principle": {
+    "reference": "GOVERNANCE.md §12",
+    "one_sentence": "Platforms render. The local mirror is the truth.",
+    "summary": "Every external surface (social platform, email, file server, folder, camera roll) is continuously mirrored into the local ledger. The user interacts with the mirror, not the platform. Compose lands locally first, then dispatches outward. Inbound (replies, timelines, file changes) lands locally first, then surfaces to the user. Nothing a platform does to its copy can remove or alter the user's copy.",
+    "inversion": "Conventional client-server: platform is source of truth, client is a viewport. HELIX: local ledger is source of truth, platforms are downstream renderers HELIX synchronizes outward.",
+    "operational_consequences": [
+      "helix-publish writes to local ledger FIRST, then dispatches; dispatch failures queue and retry without blocking the user",
+      "helix-ingest writes inbound items to local ledger FIRST, then notifies UI via Registry; UI never reads platforms directly",
+      "cross-device sync (v0.2) is mirror-to-mirror over libp2p; platforms are NEVER the synchronization substrate",
+      "the user's lived continuity is independent of any single platform's lifecycle"
+    ],
+    "deplatform_meaning": "NOT 'can republish elsewhere after the ban' — that's recovery. Mirror Principle says: the ban changes nothing about what the user owns or sees. Their entire history is intact and queryable; only their ability to push new posts to that one renderer is affected.",
+    "derives_from": [
+      "§α",
+      "§β",
+      "§6"
+    ],
+    "distinguishes_helix_from": "every 'personal client for X platform' ever shipped"
   },
   "governance": {
     "reference": "GOVERNANCE.md",
@@ -71,6 +90,11 @@
         "id": "§11",
         "name": "The Bijection Rule",
         "summary": "1-to-1 is the only way to traverse dimensions; z of N = x of N+1"
+      },
+      {
+        "id": "§12",
+        "name": "Local Primacy (Mirror Principle)",
+        "summary": "platforms render; the local mirror is the truth; user interacts with mirror, not platforms; nothing a platform does can touch the user's copy"
       }
     ]
   },
@@ -101,6 +125,33 @@
       "summary": "per-vault salt + HUID; CIDs uncorrelatable across users, HUIDs noise to outsiders"
     }
   ],
+  "personas": {
+    "reference": "decisions/0003-personas-and-expansion.md",
+    "persona_zero": {
+      "name": "The Publisher",
+      "archetype": "Ken (the author himself)",
+      "use_mix": "compose posts → Bluesky+Mastodon; read both timelines; replies into one inbox; search everything written and received",
+      "primary_crates": [
+        "helix-publish",
+        "helix-ingest",
+        "helix-ledger"
+      ],
+      "acceptance_test": "0003-personas-and-expansion.md acceptance test A"
+    },
+    "persona_one": {
+      "name": "The Organizer",
+      "archetype": "Ken's mother (new computer, non-technical, thousands of unsorted documents)",
+      "use_mix": "drag folders of documents into the window; type a word; find the document; open it; never touches social media",
+      "primary_crates": [
+        "helix-ingest",
+        "helix-ledger"
+      ],
+      "acceptance_test": "0003-personas-and-expansion.md acceptance test B"
+    },
+    "shared_binary": true,
+    "shared_ui": "same compose box, same search box, same history strip; social controls hidden when no platform is connected; drag-drop zone visible always",
+    "both_must_pass_before_ship": true
+  },
   "geometry": {
     "figure": "unit cube with SPARK centroid",
     "saddle_count": 6,
@@ -544,5 +595,22 @@
     "source_at_v0": "Apache 2.0 from first public commit (not v1.0)",
     "source_at_v1": "Apache 2.0 (already, since v0)",
     "walk_away": "after v1.0 + 12 months critical-bug support, author may walk; Continuity Fund + trustee dead-mans-switch keep security patches flowing for 36+ months"
+  },
+  "comp_codes": {
+    "reference": "decisions/0003-personas-and-expansion.md §4",
+    "purpose": "give HELIX away to family, friends, beta testers without violating refund-impossibility (LICENSE.md §4)",
+    "where_codes_live": "comp_codes.db on the download server (SQLite); NEVER in the binary",
+    "binary_knows_about_codes": false,
+    "binary_sha256_identical_for_all_paths": true,
+    "code_format": "HELIX-XXXX-XXXX-XXXX (Base32, 60 bits entropy)",
+    "schema": "code TEXT PRIMARY KEY, created_ts INTEGER, claimed_ts INTEGER NULL, label TEXT, expires_ts INTEGER NULL, cohort TEXT NULL",
+    "generation_tool": "tools/helix-comp (operator-side CLI, never shipped to users)",
+    "flow": "user enters code on download page → server checks exists+unclaimed+unexpired → sets claimed_ts=now → redirects to signed single-use binary URL → binary is identical to paid binary",
+    "one_claim_per_code": true,
+    "expiry": "optional; cohort-scoped (e.g. beta windows); EXPIRED CODES CANNOT BE CLAIMED but previously-claimed binaries keep working FOREVER (no kill switch, ever)",
+    "telemetry_back_from_binary": false,
+    "email_collection": false,
+    "rate_limit": "max 10 claim attempts per IP per hour",
+    "squares_with_refund_impossibility": "yes — the burn happens on the download server, not in the binary; there is still no record connecting any specific install to its origin"
   }
 }

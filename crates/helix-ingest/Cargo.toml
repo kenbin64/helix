@@ -1,6 +1,6 @@
 [package]
 name = "helix-ingest"
-description = "Inbound reply-watchers for Bluesky and Mastodon. v0.1: replies only — NO Facebook DTYI, NO Gmail, NO bulk import."
+description = "Inbound to the ledger: reply-watchers (Bluesky+Mastodon), timeline-readers (home only), and local file/folder ingest. v0.1 — NO Facebook DTYI, NO Gmail, NO bulk platform export."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
