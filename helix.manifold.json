@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.17",
+    "version": "0.0.18",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -42,6 +42,30 @@
       "§β",
       "§0",
       "§12"
+    ]
+  },
+  "throughput_semantics": {
+    "reference": "GOVERNANCE.md §12 Flip-budget corollary",
+    "one_sentence": "The bottleneck is CPU/GPU flip budget per nanosecond, not manifold existence.",
+    "flip_definition": "one arithmetic/logical state transition on a compute lane",
+    "cpu_model": "flips_per_ns ~= cores * effective_ops_per_cycle * clock_ghz * utilization",
+    "gpu_model": "flips_per_ns ~= lanes * effective_ops_per_cycle * clock_ghz * utilization",
+    "illustrative_ranges": {
+      "cpu_scalar": "roughly tens of flips/ns aggregate on common desktop CPUs",
+      "cpu_vectorized": "roughly hundreds of flips/ns aggregate with SIMD lanes utilized",
+      "gpu_parallel": "roughly tens of thousands of flips/ns aggregate on modern consumer GPUs"
+    },
+    "true_bottlenecks": [
+      "compute throughput",
+      "memory bandwidth",
+      "cache locality",
+      "scheduler/queue occupancy"
+    ],
+    "not_claimed": "no claim that physical constraints disappear; only that manifold equations are not the limiting factor once admitted",
+    "status": "proven_by_architecture",
+    "derives_from": [
+      "§12",
+      "rendering_semantics"
     ]
   },
   "computational_derivations": {

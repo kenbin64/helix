@@ -198,6 +198,8 @@ The consequence: nothing a platform does to its copy can remove or alter the use
 
 **Render semantics clarification.** CPU and GPU are not special handlers for "video," "text," "music," or "documents" as separate ontological objects. They evaluate numeric expressions over coordinates (sampling, transforms, interpolation, filtering, integration), and those evaluations are then rendered as media to human senses: pixels as video/image, waveforms as sound, glyph layouts as text, structured views as documents. In HELIX terms, the canonical thing is the coordinate on the manifold; media is the computed projection of that coordinate under a vantage.
 
+Flip-budget corollary: in practice, manifold throughput is bounded by hardware flip rate (CPU/GPU operations per nanosecond), not by manifold existence. The manifold equation remains admissible; the bottleneck is compute budget, memory bandwidth, and scheduling.
+
 **Operational consequences:**
 
 1. Every adapter in `helix-publish` writes the post to the local ledger *first*, then attempts dispatch. A dispatch failure leaves the post intact locally and queues retry; it never blocks the user.
