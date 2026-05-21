@@ -200,6 +200,8 @@ The consequence: nothing a platform does to its copy can remove or alter the use
 
 Flip-budget corollary: in practice, manifold throughput is bounded by hardware flip rate (CPU/GPU operations per nanosecond), not by manifold existence. The manifold equation remains admissible; the bottleneck is compute budget, memory bandwidth, and scheduling.
 
+Existence-field corollary: the manifold need not be a physical object to exert organizing effect. By existing as a standing mathematical relation, it imposes constraints that behave force-like on observation flow, analogous to how spacetime fabric constrains trajectories. In HELIX this is a structural force (constraint geometry), not a newly claimed fundamental physical force unless separately proven under §15.
+
 **Operational consequences:**
 
 1. Every adapter in `helix-publish` writes the post to the local ledger *first*, then attempts dispatch. A dispatch failure leaves the post intact locally and queues retry; it never blocks the user.

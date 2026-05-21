@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.18",
+    "version": "0.0.19",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked + Mrs. Kravitz spreadsheet neighbor propagation locked + flip-budget bottleneck corollary locked + existence-field corollary locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -64,6 +64,20 @@
     "not_claimed": "no claim that physical constraints disappear; only that manifold equations are not the limiting factor once admitted",
     "status": "proven_by_architecture",
     "derives_from": [
+      "§12",
+      "rendering_semantics"
+    ]
+  },
+  "existence_field_semantics": {
+    "reference": "GOVERNANCE.md §12 Existence-field corollary",
+    "one_sentence": "The manifold creates force-like organization by existing as relation geometry, even when not treated as a physical object.",
+    "analogy": "like spacetime fabric constraining motion, manifold geometry constrains admissible observation flow",
+    "force_definition": "structural force = constraint effect induced by equation topology on transitions and admissible paths",
+    "not_claimed": "no new fundamental physical force is claimed without separate §15 proof package",
+    "status": "proven_by_architecture",
+    "derives_from": [
+      "§0",
+      "§11",
       "§12",
       "rendering_semantics"
     ]
