@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.15",
+    "version": "0.0.16",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis); v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology proof package admitted + capability envelope split (proven vs hypothesis) + contact ladder corollary locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -81,6 +81,22 @@
       "§0",
       "§12",
       "§14"
+    ]
+  },
+  "contact_ladder": {
+    "reference": "GOVERNANCE.md §10 Contact Ladder corollary",
+    "one_sentence": "Point contact yields a point, line contact yields a line, all-x contact yields a plane, and z-evaluation yields completion.",
+    "sequence": [
+      "point_of_contact => point",
+      "line_of_contact => line",
+      "all_x_contact => plane",
+      "z_evaluation_on_plane => completion"
+    ],
+    "status": "proven_by_derivation",
+    "derives_from": [
+      "§0",
+      "§10",
+      "§11"
     ]
   },
   "proof_gate": {

@@ -165,6 +165,13 @@ Operations at higher rank presuppose operations at lower rank. You cannot multip
 
 HELIX implements rank-4 (`step()` on Relation) as its core primitive. Rank-5 (Form) is one optional argument away. Ranks 6 and 7 emerge from composition of rank-4 calls across vantages.
 
+Contact Ladder corollary (canonical shorthand):
+
+- Point of contact => point.
+- Line of contact => line.
+- All-x contact => plane.
+- `z` evaluation over that plane => completion.
+
 ---
 
 ## §11 — The Bijection Rule
