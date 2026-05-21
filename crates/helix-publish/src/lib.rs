@@ -23,6 +23,11 @@ pub enum Platform {
 	Mastodon,
 }
 
+/// ATProto access tokens are documented to expire in 2 hours.
+pub const ACCESS_TOKEN_LIFETIME_MS: i64 = 2 * 60 * 60 * 1000;
+/// Refresh slack: F₈ minutes before expiry triggers preemptive renewal.
+pub const TOKEN_REFRESH_SLACK_MS: i64 = 21 * 60 * 1000;
+
 /// Connection state for one platform account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedAccount {
@@ -34,8 +39,12 @@ pub struct ConnectedAccount {
 	pub scopes: Vec<String>,
 	/// ATProto DID for this account.
 	pub did: Option<String>,
-	/// Session access token (not persisted by this crate).
+	/// Session access token.
 	pub access_jwt: Option<String>,
+	/// Refresh token for renewing access without re-auth.
+	pub refresh_jwt: Option<String>,
+	/// Milliseconds since unix epoch when this token expires.
+	pub expires_at_ms: i64,
 	/// Milliseconds since unix epoch when connected.
 	pub connected_at_ms: u128,
 }
@@ -75,6 +84,8 @@ pub enum SocialError {
 	AuthRequired,
 	/// HTTP transport or API response failed.
 	Network(String),
+	/// Refresh token is expired; full re-auth required.
+	SessionExpired,
 }
 
 impl std::fmt::Display for SocialError {
@@ -84,6 +95,7 @@ impl std::fmt::Display for SocialError {
 			Self::InvalidRequest => write!(f, "invalid social publish request"),
 			Self::AuthRequired => write!(f, "bluesky auth required (provide app password)"),
 			Self::Network(message) => write!(f, "social network error: {message}"),
+			Self::SessionExpired => write!(f, "bluesky session expired (re-run connect-bluesky)"),
 		}
 	}
 }
@@ -169,6 +181,8 @@ impl PublisherAdapter for BlueskyAdapter {
 			scopes: vec!["write:post".to_string(), "read:post".to_string()],
 			did: Some(session.did),
 			access_jwt: Some(session.access_jwt),
+			refresh_jwt: Some(session.refresh_jwt),
+			expires_at_ms: now_ms() as i64 + ACCESS_TOKEN_LIFETIME_MS,
 			connected_at_ms: now_ms(),
 		})
 	}
@@ -236,6 +250,50 @@ impl PublisherAdapter for BlueskyAdapter {
 	}
 }
 
+impl BlueskyAdapter {
+	/// Renew an access token using the stored refresh token.
+	///
+	/// Returns `SocialError::SessionExpired` when the refresh token itself has
+	/// expired and the caller must fall back to full re-auth via [`connect`].
+	pub fn refresh_session(&self, refresh_jwt: &str) -> Result<ConnectedAccount, SocialError> {
+		let endpoint = format!(
+			"{}/xrpc/com.atproto.server.refreshSession",
+			self.service_base
+		);
+		let response = self
+			.http
+			.post(endpoint)
+			.header(AUTHORIZATION, format!("Bearer {refresh_jwt}"))
+			.send()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+
+		let status = response.status();
+		if status == 400 || status == 401 {
+			return Err(SocialError::SessionExpired);
+		}
+		if !status.is_success() {
+			let body = response.text().unwrap_or_default();
+			return Err(SocialError::Network(format!(
+				"refreshSession failed ({status}): {body}"
+			)));
+		}
+		let session: RefreshSessionResponse = response
+			.json()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+
+		Ok(ConnectedAccount {
+			platform: Platform::Bluesky,
+			handle: session.handle,
+			scopes: vec!["write:post".to_string(), "read:post".to_string()],
+			did: Some(session.did),
+			access_jwt: Some(session.access_jwt),
+			refresh_jwt: Some(session.refresh_jwt),
+			expires_at_ms: now_ms() as i64 + ACCESS_TOKEN_LIFETIME_MS,
+			connected_at_ms: now_ms(),
+		})
+	}
+}
+
 #[derive(Debug, Serialize)]
 struct CreateSessionRequest<'a> {
 	identifier: &'a str,
@@ -248,6 +306,18 @@ struct CreateSessionResponse {
 	handle: String,
 	#[serde(rename = "accessJwt")]
 	access_jwt: String,
+	#[serde(rename = "refreshJwt")]
+	refresh_jwt: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct RefreshSessionResponse {
+	did: String,
+	handle: String,
+	#[serde(rename = "accessJwt")]
+	access_jwt: String,
+	#[serde(rename = "refreshJwt")]
+	refresh_jwt: String,
 }
 
 #[derive(Debug, Serialize)]

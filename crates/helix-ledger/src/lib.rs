@@ -7,10 +7,13 @@
 
 #![doc(html_root_url = "https://docs.rs/helix-ledger/0.1.0")]
 
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
 
 const SKIP_DIRS: &[&str] = &[
 	".git",
@@ -30,6 +33,23 @@ const SKIP_FILE_EXTS: &[&str] = &[
 	"png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "mp3", "wav", "flac", "m4a", "mp4", "mov",
 	"avi", "mkv", "pdf", "woff", "woff2", "ttf", "otf",
 ];
+
+/// Persisted connection record for one platform account.
+///
+/// Stored in `connections.json` in the vault directory.  Keyed by
+/// `platform:handle`.  Upserted on each successful authentication.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectionRecord {
+	pub platform: String,
+	pub handle: String,
+	pub did: String,
+	pub access_jwt: String,
+	pub refresh_jwt: Option<String>,
+	/// Milliseconds since unix epoch when the access token expires.
+	pub expires_at_ms: i64,
+	/// Milliseconds since unix epoch when this record was last written.
+	pub updated_at_ms: i64,
+}
 
 /// One append-only record in the local HELIX ledger.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,6 +226,35 @@ impl LocalLedger {
 			hits.truncate(limit);
 		}
 		Ok(hits)
+	}
+
+	/// Upsert a connection record into `connections.json` in the vault.
+	pub fn save_connection(&self, rec: &ConnectionRecord) -> io::Result<()> {
+		let path = self.root.join("connections.json");
+		let mut map: HashMap<String, ConnectionRecord> = if path.exists() {
+			let data = fs::read_to_string(&path)?;
+			serde_json::from_str(&data).unwrap_or_default()
+		} else {
+			HashMap::new()
+		};
+		let key = format!("{}:{}", rec.platform, rec.handle);
+		map.insert(key, rec.clone());
+		let data = serde_json::to_string_pretty(&map)
+			.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+		fs::write(path, data)
+	}
+
+	/// Retrieve a stored connection record, if one exists.
+	pub fn get_connection(&self, platform: &str, handle: &str) -> io::Result<Option<ConnectionRecord>> {
+		let path = self.root.join("connections.json");
+		if !path.exists() {
+			return Ok(None);
+		}
+		let data = fs::read_to_string(&path)?;
+		let map: HashMap<String, ConnectionRecord> =
+			serde_json::from_str(&data).unwrap_or_default();
+		let key = format!("{}:{}", platform, handle);
+		Ok(map.get(&key).cloned())
 	}
 
 	fn append_entry(&self, entry: &LedgerEntry) -> io::Result<()> {
@@ -386,6 +435,79 @@ mod tests {
 		assert_eq!(entries.len(), 1);
 		assert!(entries[0].source.ends_with("keep.txt"));
 
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn save_and_retrieve_connection() {
+		let root = temp_dir("conn_save");
+		let ledger = LocalLedger::open(&root).expect("open ledger");
+
+		let rec = ConnectionRecord {
+			platform: "bluesky".to_string(),
+			handle: "alice.example".to_string(),
+			did: "did:plc:abc123".to_string(),
+			access_jwt: "access-token".to_string(),
+			refresh_jwt: Some("refresh-token".to_string()),
+			expires_at_ms: 9_999_999_999_999,
+			updated_at_ms: 1_000_000_000_000,
+		};
+		ledger.save_connection(&rec).expect("save");
+
+		let retrieved = ledger
+			.get_connection("bluesky", "alice.example")
+			.expect("get")
+			.expect("should be present");
+		assert_eq!(retrieved, rec);
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn save_connection_overwrites_existing() {
+		let root = temp_dir("conn_overwrite");
+		let ledger = LocalLedger::open(&root).expect("open ledger");
+
+		let first = ConnectionRecord {
+			platform: "bluesky".to_string(),
+			handle: "bob.example".to_string(),
+			did: "did:plc:first".to_string(),
+			access_jwt: "token-v1".to_string(),
+			refresh_jwt: None,
+			expires_at_ms: 1_000,
+			updated_at_ms: 500,
+		};
+		ledger.save_connection(&first).expect("save first");
+
+		let second = ConnectionRecord {
+			platform: "bluesky".to_string(),
+			handle: "bob.example".to_string(),
+			did: "did:plc:second".to_string(),
+			access_jwt: "token-v2".to_string(),
+			refresh_jwt: Some("refresh-v2".to_string()),
+			expires_at_ms: 9_999,
+			updated_at_ms: 2_000,
+		};
+		ledger.save_connection(&second).expect("save second");
+
+		let retrieved = ledger
+			.get_connection("bluesky", "bob.example")
+			.expect("get")
+			.expect("should be present");
+		assert_eq!(retrieved.access_jwt, "token-v2");
+		assert_eq!(retrieved.did, "did:plc:second");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn get_connection_returns_none_when_absent() {
+		let root = temp_dir("conn_absent");
+		let ledger = LocalLedger::open(&root).expect("open ledger");
+		let result = ledger
+			.get_connection("bluesky", "nobody.example")
+			.expect("get");
+		assert!(result.is_none());
 		let _ = fs::remove_dir_all(root);
 	}
 }

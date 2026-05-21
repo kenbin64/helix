@@ -7,8 +7,8 @@ use std::env;
 use std::path::PathBuf;
 
 use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, SocialIngestAdapter};
-use helix_ledger::{LocalLedger, SearchHit};
-use helix_publish::{BlueskyAdapter, PublishRequest, PublisherAdapter};
+use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
+use helix_publish::{BlueskyAdapter, ConnectedAccount, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
 
 fn main() {
     if let Err(e) = run() {
@@ -77,6 +77,16 @@ fn run() -> Result<(), String> {
             let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
             let adapter = BlueskyAdapter::new(opts.app_password.clone());
             let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
+            let conn = ConnectionRecord {
+                platform: "bluesky".to_string(),
+                handle: account.handle.clone(),
+                did: account.did.clone().unwrap_or_default(),
+                access_jwt: account.access_jwt.clone().unwrap_or_default(),
+                refresh_jwt: account.refresh_jwt.clone(),
+                expires_at_ms: account.expires_at_ms,
+                updated_at_ms: now_ms() as i64,
+            };
+            ledger.save_connection(&conn).map_err(|e| e.to_string())?;
             let payload = format!(
                 "event=social_connect platform=bluesky handle={} did={} scopes={} connected_at_ms={}",
                 account.handle,
@@ -112,12 +122,12 @@ fn run() -> Result<(), String> {
                 )
                 .map_err(|e| e.to_string())?;
 
-            let account = match adapter.connect(&handle) {
+            let account = match resolve_bluesky_account(&ledger, &adapter, &handle) {
                 Ok(a) => a,
                 Err(err) => {
                     let fail_payload = format!(
                         "event=social_publish_failed platform=bluesky handle={} queued_id={} error={}",
-                        handle, queued_id, sanitize_text(&err.to_string())
+                        handle, queued_id, sanitize_text(&err)
                     );
                     let _ = ledger
                         .ingest_text(
@@ -125,7 +135,7 @@ fn run() -> Result<(), String> {
                             fail_payload,
                         )
                         .map_err(|e| e.to_string())?;
-                    return Err(err.to_string());
+                    return Err(err);
                 }
             };
             let receipt = match adapter.publish(
@@ -350,4 +360,67 @@ fn sanitize_text(input: &str) -> String {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join("_")
+}
+
+/// Resolve a valid `ConnectedAccount` for `handle` using the cheapest path:
+///
+/// 1. Stored token is still fresh → return it directly (no HTTP).
+/// 2. Stored token is stale but has a refresh token → call `refreshSession`.
+/// 3. Refresh fails or no stored record → full `createSession` re-auth.
+///
+/// The connection record is updated in the ledger after steps 2 and 3.
+fn resolve_bluesky_account(
+    ledger: &helix_ledger::LocalLedger,
+    adapter: &BlueskyAdapter,
+    handle: &str,
+) -> Result<ConnectedAccount, String> {
+    let now = now_ms() as i64;
+
+    if let Ok(Some(stored)) = ledger.get_connection("bluesky", handle) {
+        // Fresh: use stored access token without any network call.
+        if now < stored.expires_at_ms - TOKEN_REFRESH_SLACK_MS {
+            return Ok(ConnectedAccount {
+                platform: Platform::Bluesky,
+                handle: stored.handle,
+                scopes: vec!["write:post".to_string(), "read:post".to_string()],
+                did: Some(stored.did),
+                access_jwt: Some(stored.access_jwt),
+                refresh_jwt: stored.refresh_jwt,
+                expires_at_ms: stored.expires_at_ms,
+                connected_at_ms: now as u128,
+            });
+        }
+
+        // Stale: attempt silent refresh if we have a refresh token.
+        if let Some(ref rt) = stored.refresh_jwt {
+            if let Ok(refreshed) = adapter.refresh_session(rt) {
+                let conn = ConnectionRecord {
+                    platform: "bluesky".to_string(),
+                    handle: refreshed.handle.clone(),
+                    did: refreshed.did.clone().unwrap_or_default(),
+                    access_jwt: refreshed.access_jwt.clone().unwrap_or_default(),
+                    refresh_jwt: refreshed.refresh_jwt.clone(),
+                    expires_at_ms: refreshed.expires_at_ms,
+                    updated_at_ms: now,
+                };
+                let _ = ledger.save_connection(&conn);
+                return Ok(refreshed);
+            }
+            // Refresh failed (SessionExpired or network) — fall through to full re-auth.
+        }
+    }
+
+    // Full re-auth with app password.
+    let account = adapter.connect(handle).map_err(|e| e.to_string())?;
+    let conn = ConnectionRecord {
+        platform: "bluesky".to_string(),
+        handle: account.handle.clone(),
+        did: account.did.clone().unwrap_or_default(),
+        access_jwt: account.access_jwt.clone().unwrap_or_default(),
+        refresh_jwt: account.refresh_jwt.clone(),
+        expires_at_ms: account.expires_at_ms,
+        updated_at_ms: now,
+    };
+    let _ = ledger.save_connection(&conn);
+    Ok(account)
 }

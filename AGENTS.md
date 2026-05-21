@@ -7,7 +7,7 @@ Purpose: This file is the first thing any new AI agent should read when opened i
 - Project: HELIX
 - Core equation: `z = x * y` (Relation), `z = x * y^2` (Form)
 - Product intent: local-first personal search and publish system
-- Current code status: local CLI + Bluesky auth/publish HTTP bridge are implemented and tested
+- Current code status: local CLI + Bluesky auth/publish HTTP bridge + durable connection registry are implemented and tested
 
 ## Non-Negotiable Rules
 
@@ -51,10 +51,8 @@ cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limi
 
 ## Next Priority Work
 
-1. Add durable connection registry in ledger (tokens/cursors/expiry metadata).
-2. Implement Mastodon adapter with same contract shape.
-3. Add Bluesky refresh-token lifecycle and session renewal path.
-4. Keep README and architecture docs in sync with each increment.
+1. Implement Mastodon adapter with same contract shape (`PublisherAdapter` trait, ActivityPub API).
+2. Keep README and architecture docs in sync with each increment.
 
 ## Do Not Do
 
