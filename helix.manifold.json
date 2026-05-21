@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.11",
+    "version": "0.0.12",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -81,6 +81,28 @@
       "§0",
       "§12",
       "§14"
+    ]
+  },
+  "proof_gate": {
+    "reference": "GOVERNANCE.md §15 Proof Gate (Thoroughly Tested And Proven)",
+    "one_sentence": "No claim is admitted into doctrine or default system behavior without complete proof artifacts.",
+    "admission_rule": "unproven claims remain hypotheses and are excluded from governance locks and runtime defaults",
+    "required_artifacts": {
+      "derivation": "traceable manifold derivation from locked axioms and dependent principles",
+      "executable_tests": "automated tests passing for the claim's operational behavior",
+      "reproducibility": "repeatable command path and deterministic result under declared environment",
+      "falsification": "at least one contradiction attempt recorded and resolved"
+    },
+    "states": [
+      "hypothesis",
+      "proven",
+      "regressed"
+    ],
+    "hundred_percent_definition": "100% means full gate compliance for every admitted claim, not metaphysical certainty",
+    "derives_from": [
+      "§2",
+      "§5",
+      "§15"
     ]
   },
   "trinity": {
@@ -225,6 +247,11 @@
         "id": "§14",
         "name": "Geometric Computation (z = x · y as Native Logic)",
         "summary": "logic gates, truth tables, regex-style pattern flow, determination graphs, and decision trees may be derived from inflection points, contours, coordinate neighborhoods, gradients, and angles on manifold surfaces"
+      },
+      {
+        "id": "§15",
+        "name": "Proof Gate (Thoroughly Tested And Proven)",
+        "summary": "claims are admitted only with derivation, automated tests, reproducibility evidence, and contradiction checks; otherwise they remain hypotheses"
       }
     ]
   },

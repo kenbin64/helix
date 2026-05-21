@@ -258,3 +258,26 @@ The requirement for HELIX implementations is explicit:
 This does not forbid conventional algorithms. It sets the constitutional direction: when two equivalent implementations exist, prefer the one that preserves geometric observability and derives behavior from manifold structure rather than arbitrary symbolic scaffolding.
 
 Canonical shorthand for §14: **truth tables, logic gates, regex, determination graphs, decision trees, and lock/key semantics are all inherent in the manifold.**
+
+---
+
+## §15 — Proof Gate (Thoroughly Tested And Proven)
+
+> **No claim enters HELIX doctrine or runtime behavior unless it is thoroughly tested and proven.**
+
+In HELIX, a claim is admissible only when it carries verifiable evidence. Until then, it remains a hypothesis and cannot be promoted to governance, spec, or default system behavior.
+
+Minimum proof package for admissibility:
+
+1. **Derivation proof.** A clear manifold derivation from locked axioms (`§α`, `§β`, `§0`, and relevant dependent principles).
+2. **Executable proof.** Passing automated tests that exercise the claim's operational form (unit/property/integration as applicable).
+3. **Reproducibility proof.** Repeatable command path and deterministic outputs under declared environment.
+4. **Falsification check.** At least one explicit contradiction attempt documented with why it failed.
+
+`100%` in this context means **100% gate compliance** for every admitted claim, not metaphysical certainty about the universe. If any required proof artifact is missing, the claim is rejected for admission.
+
+Admission states:
+
+- **Hypothesis** — proposed, not yet proven; not allowed into doctrine or defaults.
+- **Proven** — proof package complete; admissible.
+- **Regressed** — previously proven claim that fails new evidence; automatically demoted to hypothesis until re-proven.

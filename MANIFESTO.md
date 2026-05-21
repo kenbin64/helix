@@ -61,6 +61,8 @@ The platforms — Bluesky, YouTube, Netflix, your cloud drive — are receivers 
 
 That is why "it's all on the manifold" is not poetry. It is literally how the thing works. There is no transmitter to silence because the manifold is mathematics.
 
+And in HELIX, claims do not become system truth by rhetoric. They become system truth only after proof: thoroughly tested and proven, with reproducible evidence.
+
 ## What HELIX archives and what it doesn't
 
 There is a line HELIX will not cross.
