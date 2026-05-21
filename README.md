@@ -25,9 +25,23 @@
 
 ## Status
 
-**v0.0.2 — lock-set sealed, pre-implementation.**
+**v0.0.24-dev — doctrine locked, local CLI MVP running.**
 
-Doctrine complete. Source open from the first commit (Apache 2.0). Implementation has not yet begun; v0.1 scope is locked in [`decisions/0001-v01-scope.md`](decisions/0001-v01-scope.md).
+Doctrine is locked and executable local ingest/search now runs on your machine. Full desktop shell remains phased work, but the local ledger loop (ingest -> search -> stats) is live for testing.
+
+### Local quickstart (test on this computer)
+
+```powershell
+cargo test --workspace
+cargo run -p helix-shell -- ingest README.md --vault .helix-test
+cargo run -p helix-shell -- search manifold --vault .helix-test --limit 5
+cargo run -p helix-shell -- stats --vault .helix-test
+```
+
+Expected behavior:
+- `ingest` reports entry count and vault path.
+- `search` returns matching snippets with CID and source path.
+- `stats` prints total entries in the selected vault.
 
 ---
 

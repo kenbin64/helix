@@ -10,6 +10,7 @@ repository.workspace = true
 
 [dependencies]
 helix-core = { path = "../helix-core" }
+blake3 = "1"
 
 [lints]
 workspace = true
