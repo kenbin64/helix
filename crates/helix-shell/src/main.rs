@@ -6,7 +6,7 @@
 use std::env;
 use std::path::PathBuf;
 
-use helix_ledger::LocalLedger;
+use helix_ledger::{LocalLedger, SearchHit};
 
 fn main() {
     if let Err(e) = run() {
@@ -29,7 +29,8 @@ fn run() -> Result<(), String> {
         }
         "ingest" => {
             let path = args.next().ok_or_else(|| "missing <path> for ingest".to_string())?;
-            let (vault, _) = parse_common_flags(args.collect())?;
+            let opts = parse_common_flags(args.collect())?;
+            let vault = opts.vault;
             let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
             let entries = ledger.ingest_path(PathBuf::from(path)).map_err(|e| e.to_string())?;
             println!("ingested {} entries into {}", entries.len(), ledger.root().display());
@@ -37,9 +38,15 @@ fn run() -> Result<(), String> {
         }
         "search" => {
             let query = args.next().ok_or_else(|| "missing <query> for search".to_string())?;
-            let (vault, limit) = parse_common_flags(args.collect())?;
+            let opts = parse_common_flags(args.collect())?;
+            let vault = opts.vault;
+            let limit = opts.limit;
             let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
             let hits = ledger.search(&query, limit).map_err(|e| e.to_string())?;
+            if opts.json {
+                print_hits_json(&hits);
+                return Ok(());
+            }
             if hits.is_empty() {
                 println!("no matches");
                 return Ok(());
@@ -52,7 +59,8 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "stats" => {
-            let (vault, _) = parse_common_flags(args.collect())?;
+            let opts = parse_common_flags(args.collect())?;
+            let vault = opts.vault;
             let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
             let entries = ledger.all_entries().map_err(|e| e.to_string())?;
             println!("vault: {}", ledger.root().display());
@@ -63,9 +71,16 @@ fn run() -> Result<(), String> {
     }
 }
 
-fn parse_common_flags(args: Vec<String>) -> Result<(PathBuf, usize), String> {
+struct CommonOptions {
+    vault: PathBuf,
+    limit: usize,
+    json: bool,
+}
+
+fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
     let mut vault = PathBuf::from(".helix");
     let mut limit: usize = 20;
+    let mut json = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -85,23 +100,58 @@ fn parse_common_flags(args: Vec<String>) -> Result<(PathBuf, usize), String> {
                     .parse::<usize>()
                     .map_err(|_| format!("invalid --limit value: {v}"))?;
             }
+            "--json" => {
+                json = true;
+            }
             flag => {
                 return Err(format!("unknown flag: {flag}"));
             }
         }
         i += 1;
     }
-    Ok((vault, limit))
+    Ok(CommonOptions { vault, limit, json })
+}
+
+fn print_hits_json(hits: &[SearchHit]) {
+    println!("[");
+    for (i, hit) in hits.iter().enumerate() {
+        let comma = if i + 1 == hits.len() { "" } else { "," };
+        println!(
+            "  {{\"cid\":\"{}\",\"source\":\"{}\",\"snippet\":\"{}\",\"matches\":{}}}{}",
+            json_escape(&hit.cid),
+            json_escape(&hit.source),
+            json_escape(&hit.snippet),
+            hit.matches,
+            comma
+        );
+    }
+    println!("]");
+}
+
+fn json_escape(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for c in input.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 fn print_help() {
     println!("HELIX local search test CLI");
     println!("\nCommands:");
     println!("  ingest <path> [--vault <dir>]");
-    println!("  search <query> [--vault <dir>] [--limit <n>]");
+    println!("  search <query> [--vault <dir>] [--limit <n>] [--json]");
     println!("  stats [--vault <dir>]");
     println!("\nExamples:");
     println!("  cargo run -p helix-shell -- ingest README.md");
     println!("  cargo run -p helix-shell -- ingest . --vault .helix");
     println!("  cargo run -p helix-shell -- search manifold --limit 5");
+    println!("  cargo run -p helix-shell -- search manifold --limit 5 --json");
 }

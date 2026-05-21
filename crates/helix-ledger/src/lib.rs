@@ -12,6 +12,25 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const SKIP_DIRS: &[&str] = &[
+	".git",
+	".hg",
+	".svn",
+	"target",
+	"node_modules",
+	"dist",
+	"build",
+	".venv",
+	"venv",
+	"__pycache__",
+];
+
+const SKIP_FILE_EXTS: &[&str] = &[
+	"exe", "dll", "so", "dylib", "a", "lib", "class", "jar", "zip", "7z", "rar", "gz", "bz2", "xz",
+	"png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "mp3", "wav", "flac", "m4a", "mp4", "mov",
+	"avi", "mkv", "pdf", "woff", "woff2", "ttf", "otf",
+];
+
 /// One append-only record in the local HELIX ledger.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LedgerEntry {
@@ -82,7 +101,19 @@ impl LocalLedger {
 	/// Ingest a single file into the ledger as text.
 	pub fn ingest_file(&self, path: impl AsRef<Path>) -> io::Result<LedgerEntry> {
 		let path = path.as_ref();
+		if should_skip_file_path(path) {
+			return Err(io::Error::new(
+				io::ErrorKind::InvalidInput,
+				format!("filtered file type: {}", path.display()),
+			));
+		}
 		let bytes = fs::read(path)?;
+		if looks_binary(&bytes) {
+			return Err(io::Error::new(
+				io::ErrorKind::InvalidData,
+				format!("binary content skipped: {}", path.display()),
+			));
+		}
 		let text = String::from_utf8_lossy(&bytes).into_owned();
 		self.ingest_text(path.display().to_string(), text)
 	}
@@ -107,7 +138,9 @@ impl LocalLedger {
 				let dir_entry = dir_entry?;
 				let p = dir_entry.path();
 				if p.is_dir() {
-					stack.push(p);
+					if !should_skip_dir_path(&p) {
+						stack.push(p);
+					}
 				} else if p.is_file() {
 					match self.ingest_file(&p) {
 						Ok(entry) => entries.push(entry),
@@ -233,14 +266,57 @@ fn parse_line(line: &str) -> Option<LedgerEntry> {
 	})
 }
 
+fn should_skip_dir_path(path: &Path) -> bool {
+	let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+		return false;
+	};
+	if name.starts_with(".helix") {
+		return true;
+	}
+	SKIP_DIRS.iter().any(|d| d.eq_ignore_ascii_case(name))
+}
+
+fn should_skip_file_path(path: &Path) -> bool {
+	path
+		.extension()
+		.and_then(|ext| ext.to_str())
+		.map(|ext| SKIP_FILE_EXTS.iter().any(|x| x.eq_ignore_ascii_case(ext)))
+		.unwrap_or(false)
+}
+
+fn looks_binary(bytes: &[u8]) -> bool {
+	if bytes.is_empty() {
+		return false;
+	}
+	let sample_len = bytes.len().min(4096);
+	let sample = &bytes[..sample_len];
+	if sample.contains(&0) {
+		return true;
+	}
+	let suspicious = sample
+		.iter()
+		.filter(|&&b| b < 0x09 || (b > 0x0D && b < 0x20))
+		.count();
+	// A small threshold catches binary blobs while keeping normal UTF-8 text.
+	(suspicious as f32) / (sample_len as f32) > 0.15
+}
+
 fn make_snippet(text: &str, query_lc: &str) -> String {
 	let text_lc = text.to_lowercase();
 	if let Some(i) = text_lc.find(query_lc) {
-		let start = i.saturating_sub(40);
-		let end = (i + query_lc.len() + 40).min(text.len());
+		let start = clamp_to_char_boundary(text, i.saturating_sub(40));
+		let end = clamp_to_char_boundary(text, (i + query_lc.len() + 40).min(text.len()));
 		return text[start..end].replace('\n', " ");
 	}
 	text.chars().take(80).collect()
+}
+
+fn clamp_to_char_boundary(s: &str, idx: usize) -> usize {
+	let mut i = idx.min(s.len());
+	while i > 0 && !s.is_char_boundary(i) {
+		i -= 1;
+	}
+	i
 }
 
 #[cfg(test)]
@@ -282,6 +358,26 @@ mod tests {
 		let hits = reopened.search("times", 5).expect("search");
 		assert_eq!(hits.len(), 1);
 		assert_eq!(hits[0].source, "note://2");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn ingest_path_skips_filtered_dirs_and_binary_files() {
+		let root = temp_dir("filters");
+		let source = root.join("source");
+		let target_dir = source.join("target");
+		fs::create_dir_all(&target_dir).expect("make target dir");
+		fs::write(source.join("keep.txt"), "manifold keep").expect("write keep");
+		fs::write(target_dir.join("drop.txt"), "should not be ingested").expect("write drop");
+		fs::write(source.join("image.png"), [137, 80, 78, 71, 13, 10, 26, 10]).expect("write png");
+
+		let ledger_root = root.join("vault");
+		let ledger = LocalLedger::open(&ledger_root).expect("open ledger");
+		let entries = ledger.ingest_path(&source).expect("ingest path");
+
+		assert_eq!(entries.len(), 1);
+		assert!(entries[0].source.ends_with("keep.txt"));
 
 		let _ = fs::remove_dir_all(root);
 	}

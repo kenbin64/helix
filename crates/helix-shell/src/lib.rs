@@ -15,7 +15,10 @@
 //! CLI binary (`src/main.rs`) with:
 //!
 //! - `ingest <path>`
-//! - `search <query>`
+//! - `search <query> [--json]`
 //! - `stats`
+//!
+//! The ingest command skips known build/cache directories and binary-like
+//! files to keep local indexing focused on useful search text.
 
 #![doc(html_root_url = "https://docs.rs/helix-shell/0.1.0")]

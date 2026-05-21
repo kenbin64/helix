@@ -1,6 +1,6 @@
 # HELIX Architecture
 
-> **Status:** v0 spec — locked design, pre-implementation.
+> **Status:** v0.0.25-dev — locked design with local shell bridge active.
 > **Audience:** the implementer (you, future-you, contributors).
 > **Read order:** [`MANIFESTO.md`](MANIFESTO.md) for promises → [`GOVERNANCE.md`](GOVERNANCE.md) for axioms → this document for the how → [`helix.manifold.json`](helix.manifold.json) for the formal spec.
 > **Authority:** for intent conflicts, `GOVERNANCE.md` wins. For structural conflicts, `helix.manifold.json` wins. This document mediates between them in prose.
@@ -150,6 +150,16 @@ v0.1 ships a subset of these crates (see [`decisions/0001-v01-scope.md`](decisio
 - **Tauri 2.0** — desktop (Win/Mac/Linux), iOS, Android, target VR (via Tauri Mobile + WebXR).
 - Binary target: **≤ 15 MB** core; LLM model downloaded separately on first run.
 - UI is **vanilla JS + WebGL2 + Web Audio API**. No React. No Vue. No Svelte. Per ButterflyFX doctrine; reduces supply-chain attack surface and keeps the bundle inspectable.
+
+#### Current bridge (before full Tauri wiring)
+
+Until the full UI pipeline lands, `helix-shell` exposes a stable local CLI bridge that the future desktop shell will call internally:
+
+- `ingest <path> [--vault <dir>]` — recursively index local content, skipping known build/cache dirs and binary-like files.
+- `search <query> [--vault <dir>] [--limit <n>] [--json]` — query local ledger in human or JSON output mode.
+- `stats [--vault <dir>]` — report ledger entry count for the selected vault.
+
+This keeps the shell workflow executable now (ingest -> search -> stats) while UI rendering is phased in.
 
 ---
 

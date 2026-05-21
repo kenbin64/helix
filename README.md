@@ -35,13 +35,19 @@ Doctrine is locked and executable local ingest/search now runs on your machine. 
 cargo test --workspace
 cargo run -p helix-shell -- ingest README.md --vault .helix-test
 cargo run -p helix-shell -- search manifold --vault .helix-test --limit 5
+cargo run -p helix-shell -- search manifold --vault .helix-test --limit 5 --json
 cargo run -p helix-shell -- stats --vault .helix-test
 ```
 
 Expected behavior:
 - `ingest` reports entry count and vault path.
 - `search` returns matching snippets with CID and source path.
+- `search --json` returns machine-readable hits for shell/UI wiring.
 - `stats` prints total entries in the selected vault.
+
+Notes:
+- Recursive ingest skips common build/cache folders (`target`, `node_modules`, `.git`, `.helix*`, etc.).
+- Binary-like files are filtered out during ingest to keep search quality high.
 
 ---
 
