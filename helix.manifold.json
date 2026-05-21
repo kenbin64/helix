@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.12",
+    "version": "0.0.13",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary (lens-not-receipt) + carrier metaphor (pure-math manifold vs spacetime manifold) + creative-process clause locked + render-semantics clarification (media as computed projection) + geometric computation lock (logic/regex/graphs/trees from z=xy contours) + capacity lock (addressable states and lock-key predicates) + canonical shorthand: all inherent in the manifold + proof gate (thoroughly tested and proven) locked + circuit-topology hypothesis (lock/unlock flow) registered; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "carrier_metaphor": {
@@ -99,9 +99,61 @@
       "regressed"
     ],
     "hundred_percent_definition": "100% means full gate compliance for every admitted claim, not metaphysical certainty",
+    "registered_hypotheses": [
+      "circuit_topology_lock_unlock_v1"
+    ],
     "derives_from": [
       "§2",
       "§5",
+      "§15"
+    ]
+  },
+  "circuit_topology_semantics": {
+    "reference": "GOVERNANCE.md §14 circuit topology rule set",
+    "status": "hypothesis_pending_proof",
+    "surface_scope": "z = x · y² paired surfaces with declared vantage and phase relation",
+    "rules": {
+      "single_line_x_connection": {
+        "condition": "two surfaces connected only along one x-axis line",
+        "admissible_ops": [
+          "+",
+          "-"
+        ],
+        "reason": "rank-2 connectivity supports additive flow only"
+      },
+      "all_x_connected": {
+        "condition": "side neighborhoods fully connected across x",
+        "admissible_ops": [
+          "*",
+          "/"
+        ],
+        "reason": "x is multiplicative under full x-side connectivity"
+      },
+      "all_y_connected": {
+        "condition": "side neighborhoods fully connected across y",
+        "admissible_ops": [
+          "*",
+          "/"
+        ],
+        "reason": "y is multiplicative under full y-side connectivity"
+      },
+      "no_face_connection": {
+        "condition": "no shared face boundary or overlap",
+        "admissible_ops": [],
+        "reason": "open circuit; no flow transfer"
+      }
+    },
+    "lock_definition": "required connectivity predicate satisfied under current phase and vantage",
+    "unlock_definition": "required connectivity predicate unsatisfied; operation denied",
+    "required_for_promotion": [
+      "derivation",
+      "executable_tests",
+      "reproducibility",
+      "falsification"
+    ],
+    "derives_from": [
+      "§10",
+      "§14",
       "§15"
     ]
   },

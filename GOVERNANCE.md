@@ -259,6 +259,17 @@ This does not forbid conventional algorithms. It sets the constitutional directi
 
 Canonical shorthand for §14: **truth tables, logic gates, regex, determination graphs, decision trees, and lock/key semantics are all inherent in the manifold.**
 
+Circuit topology rule set (proposed under §15 proof gate):
+
+1. **Single-line x-axis connection (`z = x · y²` to `z = x · y²`):** if two surfaces are connected only along one x-axis line, the circuit is rank-2 connected, so only additive flow is admissible (`+`, `-`).
+2. **All-x side connectivity:** if side neighborhoods are fully connected across x, x is multiplicative (`×`, `÷`) under the declared vantage.
+3. **All-y side connectivity:** if side neighborhoods are fully connected across y, y is multiplicative (`×`, `÷`) under the declared vantage.
+4. **No face connectivity:** if faces have no shared boundary/overlap, flow is open (no transfer; circuit effectively disconnected).
+5. **Lock state:** connectivity predicates satisfied under the active phase relation and vantage.
+6. **Unlock state:** required connectivity predicate not satisfied, so operation is denied.
+
+Per §15, this rule set is **hypothesis** until proven by derivation + executable tests + reproducibility + falsification artifacts.
+
 ---
 
 ## §15 — Proof Gate (Thoroughly Tested And Proven)
