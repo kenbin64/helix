@@ -1,0 +1,24 @@
+[package]
+name = "helix-shell"
+description = "Tauri 2.0 host. Single compose window + destinations bar + history strip + search box. Adult-only at v0.1."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+helix-core = { path = "../helix-core" }
+helix-identity = { path = "../helix-identity" }
+helix-ledger = { path = "../helix-ledger" }
+helix-publish = { path = "../helix-publish" }
+helix-ingest = { path = "../helix-ingest" }
+helix-provenance = { path = "../helix-provenance" }
+
+[lints]
+workspace = true
+
+# Tauri 2.0 itself is intentionally not pulled in yet. Adding it requires
+# `cargo install tauri-cli --version "^2.0"` and a tauri.conf.json scaffold.
+# Until then this crate is a pure-Rust lib so `cargo build` works out of the box.

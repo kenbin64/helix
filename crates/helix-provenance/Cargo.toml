@@ -1,0 +1,16 @@
+[package]
+name = "helix-provenance"
+description = "OpenTimestamps batcher + verify CLI. Anchors blake3 CIDs to Bitcoin for authorship proof at zero infrastructure cost."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+helix-core = { path = "../helix-core" }
+helix-ledger = { path = "../helix-ledger" }
+
+[lints]
+workspace = true

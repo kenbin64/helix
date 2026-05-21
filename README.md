@@ -33,7 +33,7 @@ Doctrine complete. Source open from the first commit (Apache 2.0). Implementatio
 
 ## What HELIX is in one sentence
 
-A downloadable app that ingests your whole digital life (Facebook, Gmail, iMessage, camera roll, browser history, health data, financial records, every platform export you can pull), encrypts it on your devices, indexes it, lets you search it with an on-device AI, syncs across your devices peer-to-peer with no server in the middle, and republishes anywhere — all for $30 once, forever, with the source open and the binary reproducible.
+A personal search engine for your digital life — that also **publishes** outward (compose once, send to many platforms), **organizes** inward (every post and every reply lands in your own encrypted, content-addressed ledger on your own device), and **searches** across both — for $30 once, source open from the first commit, no server in the middle.
 
 ## What HELIX is not
 

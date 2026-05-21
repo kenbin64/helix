@@ -5,6 +5,22 @@ The life search engine you own forever.
 
 ---
 
+## What HELIX is
+
+HELIX is **a personal search engine for your digital life — that also publishes outward and organizes inward.**
+
+Three verbs, one loop:
+
+- **Publish.** Write once. Send to Bluesky, Mastodon, your own RSS, whatever you check. Each destination gets the post in its native shape.
+- **Organize.** Every post you send, and every reply that comes back, is appended to *your* ledger on *your* device. Encrypted. Content-addressed. Untraceable to you by design. Nobody else has a copy unless you give them one.
+- **Search.** Walk back across everything you ever said and everything anyone ever said back. Type a word. Find the moment. Open the thread. See who replied, where, when, in what mood.
+
+These are not three features. They are one motion seen from three vantages. You push something out, the ledger remembers it, search lets you walk back to it. The same coordinate, observed three ways.
+
+That's the product. Everything else on this page is what falls out of it.
+
+---
+
 ## How HELIX Thinks (or: The Car in the Parking Lot)
 
 You're standing in a parking lot. You see a car. From here, the car is a single thing — a shape, a color, a license plate. You don't see the engine. You don't see the pistons. You don't see the spark plugs. The car is **one point** in your view, and that's correct.

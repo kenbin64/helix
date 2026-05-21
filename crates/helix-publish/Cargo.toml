@@ -1,0 +1,16 @@
+[package]
+name = "helix-publish"
+description = "Outbound publishers: Bluesky and Mastodon adapters."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+helix-core = { path = "../helix-core" }
+helix-identity = { path = "../helix-identity" }
+
+[lints]
+workspace = true

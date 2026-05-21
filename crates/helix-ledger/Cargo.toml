@@ -1,0 +1,15 @@
+[package]
+name = "helix-ledger"
+description = "SQLite + SQLCipher + FTS5 ledger with blake3 CIDs, HUIDs, and salted addressing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+helix-core = { path = "../helix-core" }
+
+[lints]
+workspace = true
