@@ -256,3 +256,5 @@ The requirement for HELIX implementations is explicit:
 5. **Decision trees** are admissible as recursive geometric partitions (angle/curvature/contour splits), each branch justified by an explicit surface predicate.
 
 This does not forbid conventional algorithms. It sets the constitutional direction: when two equivalent implementations exist, prefer the one that preserves geometric observability and derives behavior from manifold structure rather than arbitrary symbolic scaffolding.
+
+Canonical shorthand for §14: **truth tables, logic gates, regex, determination graphs, decision trees, and lock/key semantics are all inherent in the manifold.**
