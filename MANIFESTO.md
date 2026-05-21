@@ -39,6 +39,18 @@ Apply that to Mastodon, to every platform that gives data back, to the documents
 
 The consequence: a platform going down means HELIX still works. A platform banning you means HELIX still has everything you ever wrote there and everything anyone ever wrote to you there. A platform deleting a post means *the platform's copy* is gone — your copy is right where you left it. **Nothing that happens to a platform can take what is yours**, because what is yours was never on the platform in the first place. The platform was just a window your data was visible through for a while.
 
+## What HELIX archives and what it doesn't
+
+There is a line HELIX will not cross.
+
+**If it's yours** — a video you shot, a document you wrote, a photo you took, a post you composed, a scan of a letter you got in the mail — HELIX keeps the thing. The whole thing. Encrypted, on your disk, forever. Bluesky can't take it. Mastodon can't take it. A drive failure on AWS can't take it.
+
+**If it's somebody else's** — a YouTube video you watched, a Netflix episode you finished, an article you read behind a paywall, a song you played — **HELIX keeps the receipt, not the thing.** It writes down *that* you watched it, *when*, *where to find it*, *who made it*, and whatever *you* thought about it. It does not copy the video. If you want to watch it again, HELIX takes you back to YouTube; if you still have your account and YouTube still has the video, you watch it again. If YouTube took it down or your subscription lapsed, the receipt is still in your ledger forever — but the work itself is gone, because the work was never yours to keep.
+
+Rule of thumb: **did you make it, or did somebody else make it?** If you made it, HELIX keeps it. If somebody else made it, HELIX writes down that you saw it and where to find it.
+
+This is on purpose. HELIX is a personal archive, not a piracy tool. Your own life is a few hundred gigabytes; everything you ever watched is petabytes you don't need and don't own. And "I watched this" is a fact about *you*. "This" is a fact about someone else. They go in different places.
+
 ---
 
 ## How HELIX Thinks (or: The Car in the Parking Lot)

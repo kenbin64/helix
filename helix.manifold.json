@@ -3,9 +3,9 @@
   "manifest": {
     "name": "HELIX",
     "long_name": "Holistic Encrypted Ledger of Individual eXperience",
-    "version": "0.0.4",
+    "version": "0.0.5",
     "paradigm": "ButterflyFX Diamond Edition",
-    "status": "lock-set sealed + scaffold compiling + mirror principle locked; v0.1 implementation in progress",
+    "status": "lock-set sealed + scaffold compiling + mirror principle + ownership boundary locked; v0.1 implementation in progress",
     "authority": "GOVERNANCE.md governs intent (axioms §α, §β, §0–§11); MANIFESTO.md governs public promises; ARCHITECTURE.md is implementer's prose; this file governs structure. On structural disagreement, this file wins. On intent disagreement, GOVERNANCE.md wins."
   },
   "trinity": {
@@ -32,6 +32,45 @@
       "§6"
     ],
     "distinguishes_helix_from": "every 'personal client for X platform' ever shipped"
+  },
+  "ownership_boundary": {
+    "reference": "GOVERNANCE.md §13",
+    "one_sentence": "HELIX archives your work. HELIX cites everyone else's.",
+    "rule_of_thumb": "Did you make it, or did somebody else? If you made it, HELIX keeps the thing. If someone else made it, HELIX keeps the receipt.",
+    "storage_modes": {
+      "archival": {
+        "applies_to": "content the user authored or has unambiguous personal rights to: own photos, own videos, own documents, own posts, own drafts, own scans, private files on disk",
+        "stored": "full encrypted bytes, locally, forever",
+        "survives_platform_loss": true,
+        "governing_principle": "§6 + §12"
+      },
+      "citation": {
+        "applies_to": "third-party works the user engaged with: YouTube videos watched, Netflix shows watched, paywalled articles read, songs played, tweets read but not replied to, books read",
+        "stored": "pointer + platform identifier + author/creator + first-seen timestamp + last-seen timestamp + user's own annotations and notes; NO third-party byte payload",
+        "survives_platform_loss": "the citation does; the work itself does not",
+        "re_fetch_behavior": "button to open at origin platform; requires user's still-valid credentials/subscription; HELIX does not cache around access controls",
+        "governing_principle": "§13"
+      }
+    },
+    "mode_selection": "chosen at ingest by origin, never by content type. A YouTube video the USER uploaded to THEIR channel is archival (it's theirs). The same video URL clicked by a different HELIX user is citation (it's not theirs).",
+    "recall_is_uniform": "search, timeline, on-this-day, and free-text recall all work identically across archival and citation entries; the user does not need to know which mode applies",
+    "why": [
+      "legality: HELIX is not a piracy tool and does not facilitate copying of works the user does not own",
+      "storage realism: an honest personal life is hundreds of GB; everything-you-ever-watched is petabytes nobody wants to host",
+      "honesty: 'I watched this' is a fact about you and lives in your ledger; the video is a fact about its creator and lives in theirs"
+    ],
+    "out_of_scope_explicitly": [
+      "DRM circumvention of any kind",
+      "caching streamed video, audio, or paywalled article bodies for offline replay",
+      "automatic download of media discovered in timelines or feeds",
+      "any feature whose primary purpose is to route around copyright or platform access controls"
+    ],
+    "in_scope_explicitly": [
+      "recording metadata of third-party works (URL, title, author, platform ID, first-seen, last-seen)",
+      "recording the user's own annotations, notes, highlights, and reactions about third-party works",
+      "deep-linking back to the work at its origin",
+      "detecting when a previously-cited work becomes unreachable (404, taken down, lost access) and surfacing that to the user"
+    ]
   },
   "governance": {
     "reference": "GOVERNANCE.md",
@@ -95,6 +134,11 @@
         "id": "§12",
         "name": "Local Primacy (Mirror Principle)",
         "summary": "platforms render; the local mirror is the truth; user interacts with mirror, not platforms; nothing a platform does can touch the user's copy"
+      },
+      {
+        "id": "§13",
+        "name": "The Ownership Boundary (Archival vs Citation)",
+        "summary": "HELIX archives your work and cites everyone else's; your stuff = full bytes stored forever; others' stuff = pointer + your annotations only, no payload; recall works identically across both modes"
       }
     ]
   },

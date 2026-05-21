@@ -198,6 +198,32 @@ This principle is the operational fusion of §α (vantage creates dimension — 
 
 ---
 
+## §13 — The Ownership Boundary (Archival vs Citation)
+
+> **HELIX archives your work. HELIX cites everyone else's.**
+
+Every observation HELIX records about your activity lives in one ledger, but with two storage modes:
+
+1. **Archival mode.** For content you authored or have unambiguous personal rights to — your photos, your videos, your documents, your posts, your drafts, your scans, your private files. The full bits are stored, encrypted, on your disk forever. The platform's copy could vanish and your copy is intact (§12).
+
+2. **Citation mode.** For everyone else's work — a YouTube video you watched, a Netflix show you finished, an article behind a paywall, a song you played on Spotify, a tweet you read but didn't reply to. **The bytes are not archived.** What IS archived: the fact that you engaged with it, when, where to find it, who made it, the platform-side identifier (URL, video ID, ISBN, DOI), and any annotations or notes *you* added. Your engagement is yours. The work is not.
+
+The user can always ask HELIX *"what was that astrophysics video I watched in March?"* and HELIX answers with the citation entry, your notes, and a button to re-fetch from the platform — *if it still exists and you still have credentials.* If YouTube took it down or your subscription lapsed, the citation remains; the work does not.
+
+**Why this matters:**
+
+- **Legality.** HELIX is not a piracy tool. It does not facilitate the copying of copyrighted works the user does not own. (Anything a standard browser already lets the user do is out of HELIX's scope to either enable or prevent.)
+- **Storage realism.** An honest personal archive of your own life is a few hundred GB. An archive of everything you ever watched is petabytes you don't need, don't own, and would never re-watch.
+- **Honesty.** "I watched this" is a fact about *you* and belongs in *your* ledger. The video itself is a fact about somebody else and belongs in *their* ledger.
+
+**Rule of thumb (the Caveman Criterion, §4):** *Did you make it, or did somebody else make it?* If you made it, HELIX keeps the thing. If someone else made it, HELIX keeps the receipt.
+
+**Recall is preserved either way.** Search, timeline, "on this day," "what was that thing about …" — all of these work identically across archival and citation entries. The user does not need to know which mode applies to which entry; HELIX picks the mode at ingest based on origin.
+
+This is the operational extension of §6 into the third-party domain: for *your* content, the local copy is canonical and the platform pointer augments it (§6 + §12). For *others'* content, the citation is canonical and the platform is the only place the bits live; if the platform takes the work down, that is between you and the platform — HELIX is not in the business of routing around copyright.
+
+---
+
 ## The Trinity (one sentence)
 
 > **Stand somewhere. Look at a pair. The product is given.**
