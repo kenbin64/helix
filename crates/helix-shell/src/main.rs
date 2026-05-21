@@ -6,9 +6,9 @@
 use std::env;
 use std::path::PathBuf;
 
-use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, SocialIngestAdapter};
+use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, MastodonIngestAdapter, SocialIngestAdapter};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
-use helix_publish::{BlueskyAdapter, ConnectedAccount, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
+use helix_publish::{BlueskyAdapter, ConnectedAccount, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
 
 fn main() {
     if let Err(e) = run() {
@@ -221,6 +221,166 @@ fn run() -> Result<(), String> {
             println!("archived bluesky {} record {}", mode, record.remote_id);
             Ok(())
         }
+        "connect-mastodon" => {
+            let instance = args
+                .next()
+                .ok_or_else(|| "missing <instance> for connect-mastodon".to_string())?;
+            let handle = args
+                .next()
+                .ok_or_else(|| "missing <handle> for connect-mastodon".to_string())?;
+            let opts = parse_common_flags(args.collect())?;
+            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let adapter = MastodonAdapter::new(&instance, opts.access_token.clone());
+            let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
+            let instance_domain = adapter.instance().trim_start_matches("https://").trim_start_matches("http://");
+            let full_handle = format!("{}@{}", account.handle, instance_domain);
+            let conn = ConnectionRecord {
+                platform: "mastodon".to_string(),
+                handle: full_handle.clone(),
+                did: instance_domain.to_string(),
+                access_jwt: account.access_jwt.clone().unwrap_or_default(),
+                refresh_jwt: None,
+                expires_at_ms: account.expires_at_ms,
+                updated_at_ms: now_ms() as i64,
+            };
+            ledger.save_connection(&conn).map_err(|e| e.to_string())?;
+            let payload = format!(
+                "event=social_connect platform=mastodon instance={} handle={} scopes={} connected_at_ms={}",
+                instance_domain,
+                full_handle,
+                account.scopes.join(","),
+                account.connected_at_ms
+            );
+            let _ = ledger
+                .ingest_text(
+                    format!("social://mastodon/{}/connect/{}", instance_domain, account.handle),
+                    payload,
+                )
+                .map_err(|e| e.to_string())?;
+            println!("connected mastodon account {}", full_handle);
+            Ok(())
+        }
+        "publish-mastodon" => {
+            let instance = args
+                .next()
+                .ok_or_else(|| "missing <instance> for publish-mastodon".to_string())?;
+            let handle = args
+                .next()
+                .ok_or_else(|| "missing <handle> for publish-mastodon".to_string())?;
+            let text = args
+                .next()
+                .ok_or_else(|| "missing <text> for publish-mastodon".to_string())?;
+            let opts = parse_common_flags(args.collect())?;
+            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let adapter = MastodonAdapter::new(&instance, opts.access_token.clone());
+            let instance_domain = adapter.instance().trim_start_matches("https://").trim_start_matches("http://").to_string();
+            let queued_id = format!("queued-{}", now_ms());
+            let queued_payload = format!(
+                "event=social_publish_queued platform=mastodon instance={} handle={} queued_id={} text={}",
+                instance_domain, handle, queued_id, text
+            );
+            let _ = ledger
+                .ingest_text(
+                    format!("social://mastodon/{}/publish/{}/{}", instance_domain, handle, queued_id),
+                    queued_payload,
+                )
+                .map_err(|e| e.to_string())?;
+
+            let account = match resolve_mastodon_account(&ledger, &adapter, &instance_domain, &handle) {
+                Ok(a) => a,
+                Err(err) => {
+                    let fail_payload = format!(
+                        "event=social_publish_failed platform=mastodon instance={} handle={} queued_id={} error={}",
+                        instance_domain, handle, queued_id, sanitize_text(&err)
+                    );
+                    let _ = ledger
+                        .ingest_text(
+                            format!("social://mastodon/{}/publish/{}/failed-{}", instance_domain, handle, queued_id),
+                            fail_payload,
+                        )
+                        .map_err(|e| e.to_string())?;
+                    return Err(err);
+                }
+            };
+            let receipt = match adapter.publish(
+                &account,
+                &PublishRequest { text: text.clone(), media_refs: vec![] },
+            ) {
+                Ok(r) => r,
+                Err(err) => {
+                    let fail_payload = format!(
+                        "event=social_publish_failed platform=mastodon instance={} handle={} queued_id={} error={}",
+                        instance_domain,
+                        handle,
+                        queued_id,
+                        sanitize_text(&err.to_string())
+                    );
+                    let _ = ledger
+                        .ingest_text(
+                            format!("social://mastodon/{}/publish/{}/failed-{}", instance_domain, handle, queued_id),
+                            fail_payload,
+                        )
+                        .map_err(|e| e.to_string())?;
+                    return Err(err.to_string());
+                }
+            };
+            let payload = format!(
+                "event=social_publish_sent platform=mastodon instance={} handle={} queued_id={} post_id={} permalink={} text={}",
+                instance_domain, account.handle, queued_id, receipt.post_id, receipt.permalink, text
+            );
+            let _ = ledger
+                .ingest_text(
+                    format!("social://mastodon/{}/publish/{}/{}", instance_domain, account.handle, receipt.post_id),
+                    payload,
+                )
+                .map_err(|e| e.to_string())?;
+            println!("published {}", receipt.permalink);
+            Ok(())
+        }
+        "archive-mastodon" => {
+            let instance = args
+                .next()
+                .ok_or_else(|| "missing <instance> for archive-mastodon".to_string())?;
+            let handle = args
+                .next()
+                .ok_or_else(|| "missing <handle> for archive-mastodon".to_string())?;
+            let remote_id = args
+                .next()
+                .ok_or_else(|| "missing <remote_id> for archive-mastodon".to_string())?;
+            let source_uri = args
+                .next()
+                .ok_or_else(|| "missing <source_uri> for archive-mastodon".to_string())?;
+            let note = args.next().unwrap_or_default();
+            let opts = parse_common_flags(args.collect())?;
+            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let adapter = MastodonIngestAdapter { instance: instance.clone() };
+            let record = if opts.owned {
+                adapter
+                    .archive_owned(&handle, &remote_id, &note)
+                    .map_err(|e| e.to_string())?
+            } else {
+                adapter
+                    .archive_lens(&handle, &source_uri, &note)
+                    .map_err(|e| e.to_string())?
+            };
+            let mode = match record.mode {
+                ArchiveMode::Owned => "owned",
+                ArchiveMode::Lens => "lens",
+            };
+            let instance_domain = instance.trim_start_matches("https://").trim_start_matches("http://");
+            let payload = format!(
+                "event=social_archive platform=mastodon mode={} instance={} handle={} remote_id={} source_uri={} note={}",
+                mode, instance_domain, record.handle, record.remote_id, record.source_uri, record.note
+            );
+            let _ = ledger
+                .ingest_text(
+                    format!("social://mastodon/{}/archive/{}/{}", instance_domain, record.handle, record.remote_id),
+                    payload,
+                )
+                .map_err(|e| e.to_string())?;
+            println!("archived mastodon {} record {}", mode, record.remote_id);
+            Ok(())
+        }
         other => Err(format!("unknown command: {other}")),
     }
 }
@@ -231,6 +391,7 @@ struct CommonOptions {
     json: bool,
     owned: bool,
     app_password: Option<String>,
+    access_token: Option<String>,
 }
 
 fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
@@ -239,6 +400,7 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
     let mut json = false;
     let mut owned = false;
     let mut app_password: Option<String> = None;
+    let mut access_token: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -271,6 +433,13 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
                 };
                 app_password = Some(v.to_string());
             }
+            "--access-token" => {
+                i += 1;
+                let Some(v) = args.get(i) else {
+                    return Err("--access-token requires a value".to_string());
+                };
+                access_token = Some(v.to_string());
+            }
             flag => {
                 return Err(format!("unknown flag: {flag}"));
             }
@@ -281,6 +450,9 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
     if app_password.is_none() {
         app_password = env::var("BLUESKY_APP_PASSWORD").ok();
     }
+    if access_token.is_none() {
+        access_token = env::var("MASTODON_ACCESS_TOKEN").ok();
+    }
 
     Ok(CommonOptions {
         vault,
@@ -288,6 +460,7 @@ fn parse_common_flags(args: Vec<String>) -> Result<CommonOptions, String> {
         json,
         owned,
         app_password,
+        access_token,
     })
 }
 
@@ -331,8 +504,14 @@ fn print_help() {
     println!("  connect-bluesky <handle> [--vault <dir>]");
     println!("  publish-bluesky <handle> <text> [--vault <dir>] [--app-password <app_password>]");
     println!("  archive-bluesky <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]");
+    println!("  connect-mastodon <instance> <handle> [--vault <dir>] [--access-token <token>]");
+    println!("  publish-mastodon <instance> <handle> <text> [--vault <dir>] [--access-token <token>]");
+    println!("  archive-mastodon <instance> <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]");
     println!("\nBluesky auth:");
     println!("  Set BLUESKY_APP_PASSWORD env var, or pass --app-password per command.");
+    println!("\nMastodon auth:");
+    println!("  Generate a token at <instance>/settings/applications, then:");
+    println!("  Set MASTODON_ACCESS_TOKEN env var, or pass --access-token per command.");
     println!("\nExamples:");
     println!("  cargo run -p helix-shell -- ingest README.md");
     println!("  cargo run -p helix-shell -- ingest . --vault .helix");
@@ -343,6 +522,10 @@ fn print_help() {
     println!("  cargo run -p helix-shell -- publish-bluesky ken.example \"hello manifold\" --vault .helix-social");
     println!("  cargo run -p helix-shell -- archive-bluesky ken.example p123 https://bsky.app/profile/ken.example/post/p123 \"my note\" --vault .helix-social");
     println!("  cargo run -p helix-shell -- archive-bluesky ken.example p124 https://bsky.app/profile/other/post/p124 \"lens note\" --vault .helix-social");
+    println!("  $env:MASTODON_ACCESS_TOKEN=\"your-access-token\"");
+    println!("  cargo run -p helix-shell -- connect-mastodon mastodon.social ken --vault .helix-social");
+    println!("  cargo run -p helix-shell -- publish-mastodon mastodon.social ken \"hello fediverse\" --vault .helix-social");
+    println!("  cargo run -p helix-shell -- archive-mastodon mastodon.social ken 109876543210 https://mastodon.social/@ken/109876543210 \"my toot\" --owned --vault .helix-social");
 }
 
 fn now_ms() -> u128 {
@@ -420,6 +603,46 @@ fn resolve_bluesky_account(
         refresh_jwt: account.refresh_jwt.clone(),
         expires_at_ms: account.expires_at_ms,
         updated_at_ms: now,
+    };
+    let _ = ledger.save_connection(&conn);
+    Ok(account)
+}
+
+/// Resolve a valid `ConnectedAccount` for a Mastodon `handle` on `instance_domain`.
+///
+/// 1. Stored token found → return directly (Mastodon tokens don't expire unless revoked).
+/// 2. No stored record → call `connect()` (requires `--access-token` or `MASTODON_ACCESS_TOKEN`).
+fn resolve_mastodon_account(
+    ledger: &helix_ledger::LocalLedger,
+    adapter: &MastodonAdapter,
+    instance_domain: &str,
+    handle: &str,
+) -> Result<ConnectedAccount, String> {
+    let full_handle = format!("{}@{}", handle, instance_domain);
+
+    if let Ok(Some(stored)) = ledger.get_connection("mastodon", &full_handle) {
+        return Ok(ConnectedAccount {
+            platform: Platform::Mastodon,
+            handle: stored.handle,
+            scopes: vec!["write:statuses".to_string(), "read:accounts".to_string()],
+            did: None,
+            access_jwt: Some(stored.access_jwt),
+            refresh_jwt: None,
+            expires_at_ms: stored.expires_at_ms,
+            connected_at_ms: now_ms() as u128,
+        });
+    }
+
+    // No stored record — connect on the fly (needs access token from adapter).
+    let account = adapter.connect(handle).map_err(|e| e.to_string())?;
+    let conn = ConnectionRecord {
+        platform: "mastodon".to_string(),
+        handle: format!("{}@{}", account.handle, instance_domain),
+        did: instance_domain.to_string(),
+        access_jwt: account.access_jwt.clone().unwrap_or_default(),
+        refresh_jwt: None,
+        expires_at_ms: account.expires_at_ms,
+        updated_at_ms: now_ms() as i64,
     };
     let _ = ledger.save_connection(&conn);
     Ok(account)

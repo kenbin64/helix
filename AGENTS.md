@@ -7,7 +7,7 @@ Purpose: This file is the first thing any new AI agent should read when opened i
 - Project: HELIX
 - Core equation: `z = x * y` (Relation), `z = x * y^2` (Form)
 - Product intent: local-first personal search and publish system
-- Current code status: local CLI + Bluesky auth/publish HTTP bridge + durable connection registry are implemented and tested
+- Current code status: local CLI + Bluesky auth/publish HTTP bridge + Mastodon auth/publish HTTP bridge + durable connection registry are implemented and tested
 
 ## Non-Negotiable Rules
 
@@ -28,7 +28,11 @@ Purpose: This file is the first thing any new AI agent should read when opened i
 - `publish-bluesky <handle> <text> [--vault <dir>] [--app-password <app_password>]`
 - `archive-bluesky <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
 
-Bluesky auth may also be provided through `BLUESKY_APP_PASSWORD`.
+- `connect-mastodon <instance> <handle> [--vault <dir>] [--access-token <token>]`
+- `publish-mastodon <instance> <handle> <text> [--vault <dir>] [--access-token <token>]`
+- `archive-mastodon <instance> <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
+
+Mastodon auth may also be provided through `MASTODON_ACCESS_TOKEN`.
 
 ## First Commands For Any New AI Session
 

@@ -93,7 +93,7 @@ impl std::fmt::Display for SocialError {
 		match self {
 			Self::InvalidHandle => write!(f, "invalid social handle"),
 			Self::InvalidRequest => write!(f, "invalid social publish request"),
-			Self::AuthRequired => write!(f, "bluesky auth required (provide app password)"),
+			Self::AuthRequired => write!(f, "social auth required (check platform credentials)"),
 			Self::Network(message) => write!(f, "social network error: {message}"),
 			Self::SessionExpired => write!(f, "bluesky session expired (re-run connect-bluesky)"),
 		}
@@ -356,6 +356,150 @@ fn is_valid_bluesky_handle(handle: &str) -> bool {
 	parts.any(|p| !p.is_empty())
 }
 
+/// Mastodon adapter backed by ActivityPub HTTP APIs.
+#[derive(Debug, Clone)]
+pub struct MastodonAdapter {
+	instance_base: String,
+	access_token: Option<String>,
+	http: Client,
+}
+
+impl MastodonAdapter {
+	/// Build a new adapter for the given Mastodon instance.
+	///
+	/// `instance` may be bare (`mastodon.social`) or include the scheme
+	/// (`https://mastodon.social`). HTTPS is assumed when the scheme is absent.
+	pub fn new(instance: impl Into<String>, access_token: Option<String>) -> Self {
+		let raw = instance.into();
+		let instance_base = if raw.starts_with("http://") || raw.starts_with("https://") {
+			raw.trim_end_matches('/').to_string()
+		} else {
+			format!("https://{}", raw.trim_end_matches('/'))
+		};
+		Self {
+			instance_base,
+			access_token,
+			http: Client::new(),
+		}
+	}
+
+	/// Base URL for this instance (with scheme, no trailing slash).
+	pub fn instance(&self) -> &str {
+		&self.instance_base
+	}
+}
+
+impl Default for MastodonAdapter {
+	fn default() -> Self {
+		Self::new(
+			std::env::var("MASTODON_INSTANCE")
+				.unwrap_or_else(|_| "mastodon.social".to_string()),
+			std::env::var("MASTODON_ACCESS_TOKEN").ok(),
+		)
+	}
+}
+
+impl PublisherAdapter for MastodonAdapter {
+	fn connect(&self, handle: &str) -> Result<ConnectedAccount, SocialError> {
+		if handle.trim().is_empty() {
+			return Err(SocialError::InvalidHandle);
+		}
+		let token = self.access_token.as_ref().ok_or(SocialError::AuthRequired)?;
+		let endpoint = format!("{}/api/v1/accounts/verify_credentials", self.instance_base);
+		let response = self
+			.http
+			.get(endpoint)
+			.header(AUTHORIZATION, format!("Bearer {token}"))
+			.send()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		let status = response.status();
+		if status == 401 || status == 403 {
+			return Err(SocialError::AuthRequired);
+		}
+		if !status.is_success() {
+			let body = response.text().unwrap_or_default();
+			return Err(SocialError::Network(format!(
+				"verify_credentials failed ({status}): {body}"
+			)));
+		}
+		let creds: VerifyCredentialsResponse = response
+			.json()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		Ok(ConnectedAccount {
+			platform: Platform::Mastodon,
+			handle: creds.username,
+			scopes: vec!["write:statuses".to_string(), "read:accounts".to_string()],
+			did: None,
+			access_jwt: Some(token.clone()),
+			refresh_jwt: None,
+			// Mastodon user tokens do not expire unless explicitly revoked.
+			expires_at_ms: i64::MAX,
+			connected_at_ms: now_ms(),
+		})
+	}
+
+	fn publish(
+		&self,
+		account: &ConnectedAccount,
+		request: &PublishRequest,
+	) -> Result<PublishReceipt, SocialError> {
+		if account.platform != Platform::Mastodon || account.handle.trim().is_empty() {
+			return Err(SocialError::InvalidHandle);
+		}
+		if request.text.trim().is_empty() {
+			return Err(SocialError::InvalidRequest);
+		}
+		let token = account.access_jwt.as_ref().ok_or(SocialError::AuthRequired)?;
+		let endpoint = format!("{}/api/v1/statuses", self.instance_base);
+		let response = self
+			.http
+			.post(endpoint)
+			.header(AUTHORIZATION, format!("Bearer {token}"))
+			.header(CONTENT_TYPE, "application/json")
+			.json(&CreateStatusRequest {
+				status: request.text.trim(),
+			})
+			.send()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		let status = response.status();
+		if status == 401 || status == 403 {
+			return Err(SocialError::AuthRequired);
+		}
+		if !status.is_success() {
+			let body = response.text().unwrap_or_default();
+			return Err(SocialError::Network(format!(
+				"create status failed ({status}): {body}"
+			)));
+		}
+		let created: CreateStatusResponse = response
+			.json()
+			.map_err(|e| SocialError::Network(e.to_string()))?;
+		Ok(PublishReceipt {
+			platform: Platform::Mastodon,
+			handle: account.handle.clone(),
+			post_id: created.id,
+			permalink: created.url,
+			published_at_ms: now_ms(),
+		})
+	}
+}
+
+#[derive(Debug, Deserialize)]
+struct VerifyCredentialsResponse {
+	username: String,
+}
+
+#[derive(Debug, Serialize)]
+struct CreateStatusRequest<'a> {
+	status: &'a str,
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateStatusResponse {
+	id: String,
+	url: String,
+}
+
 fn now_ms() -> u128 {
 	SystemTime::now()
 		.duration_since(UNIX_EPOCH)
@@ -392,5 +536,34 @@ mod tests {
 	fn parse_post_rkey_handles_at_uri() {
 		let uri = "at://did:plc:abc123/app.bsky.feed.post/3lnv5v4x4xk2u";
 		assert_eq!(parse_post_rkey(uri), Some("3lnv5v4x4xk2u"));
+	}
+
+	#[test]
+	fn connect_mastodon_requires_access_token() {
+		let adapter = MastodonAdapter::new("mastodon.social", None);
+		assert_eq!(adapter.connect("ken"), Err(SocialError::AuthRequired));
+	}
+
+	#[test]
+	fn connect_mastodon_rejects_empty_handle() {
+		let adapter = MastodonAdapter::new("mastodon.social", Some("tok".to_string()));
+		assert_eq!(adapter.connect(""), Err(SocialError::InvalidHandle));
+	}
+
+	#[test]
+	fn mastodon_publish_requires_access_jwt() {
+		let adapter = MastodonAdapter::new("mastodon.social", Some("tok".to_string()));
+		let account = ConnectedAccount {
+			platform: Platform::Mastodon,
+			handle: "ken".to_string(),
+			scopes: vec![],
+			did: None,
+			access_jwt: None,
+			refresh_jwt: None,
+			expires_at_ms: i64::MAX,
+			connected_at_ms: 0,
+		};
+		let req = PublishRequest { text: "hello".to_string(), media_refs: vec![] };
+		assert_eq!(adapter.publish(&account, &req), Err(SocialError::AuthRequired));
 	}
 }

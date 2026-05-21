@@ -121,6 +121,53 @@ fn is_valid(handle: &str) -> bool {
 	!trimmed.is_empty() && trimmed.contains('.') && !trimmed.contains(' ')
 }
 
+/// Validates a bare Mastodon local username (no domain part).
+fn is_valid_mastodon_handle(handle: &str) -> bool {
+	let trimmed = handle.trim();
+	!trimmed.is_empty() && !trimmed.contains(' ')
+}
+
+/// Local Mastodon ingest adapter stub.
+#[derive(Debug, Clone)]
+pub struct MastodonIngestAdapter {
+	/// Mastodon instance domain, e.g. `mastodon.social`.
+	pub instance: String,
+}
+
+impl SocialIngestAdapter for MastodonIngestAdapter {
+	fn archive_owned(&self, handle: &str, remote_id: &str, text: &str) -> Result<ArchiveRecord, IngestError> {
+		if !is_valid_mastodon_handle(handle) || remote_id.trim().is_empty() || text.trim().is_empty() {
+			return Err(IngestError::InvalidInput);
+		}
+		let instance = self.instance.trim_start_matches("https://").trim_start_matches("http://");
+		let source_uri = format!("https://{}/@{}/{}", instance, handle, remote_id);
+		Ok(ArchiveRecord {
+			platform: Platform::Mastodon,
+			handle: handle.to_string(),
+			remote_id: remote_id.to_string(),
+			source_uri,
+			note: text.to_string(),
+			mode: ArchiveMode::Owned,
+			archived_at_ms: now_ms(),
+		})
+	}
+
+	fn archive_lens(&self, handle: &str, source_uri: &str, note: &str) -> Result<ArchiveRecord, IngestError> {
+		if !is_valid_mastodon_handle(handle) || source_uri.trim().is_empty() {
+			return Err(IngestError::InvalidInput);
+		}
+		Ok(ArchiveRecord {
+			platform: Platform::Mastodon,
+			handle: handle.to_string(),
+			remote_id: format!("lens-{}", &blake3::hash(source_uri.as_bytes()).to_hex()[..12]),
+			source_uri: source_uri.to_string(),
+			note: note.to_string(),
+			mode: ArchiveMode::Lens,
+			archived_at_ms: now_ms(),
+		})
+	}
+}
+
 fn now_ms() -> u128 {
 	SystemTime::now()
 		.duration_since(UNIX_EPOCH)
@@ -147,6 +194,26 @@ mod tests {
 		let adapter = BlueskyIngestAdapter;
 		let rec = adapter
 			.archive_lens("ken.example", "https://example.com/post/1", "important context")
+			.expect("lens record");
+		assert_eq!(rec.mode, ArchiveMode::Lens);
+		assert!(rec.remote_id.starts_with("lens-"));
+	}
+
+	#[test]
+	fn mastodon_owned_archive_record_is_created() {
+		let adapter = MastodonIngestAdapter { instance: "mastodon.social".to_string() };
+		let rec = adapter
+			.archive_owned("ken", "109876543210", "authored toot")
+			.expect("owned record");
+		assert_eq!(rec.mode, ArchiveMode::Owned);
+		assert_eq!(rec.source_uri, "https://mastodon.social/@ken/109876543210");
+	}
+
+	#[test]
+	fn mastodon_lens_archive_record_is_created() {
+		let adapter = MastodonIngestAdapter { instance: "mastodon.social".to_string() };
+		let rec = adapter
+			.archive_lens("ken", "https://mastodon.social/@other/109876543211", "")
 			.expect("lens record");
 		assert_eq!(rec.mode, ArchiveMode::Lens);
 		assert!(rec.remote_id.starts_with("lens-"));
