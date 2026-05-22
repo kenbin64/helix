@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use helix_identity::HelixIdentity;
 use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, MastodonIngestAdapter, SocialIngestAdapter};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
+use helix_provenance::{AnchorStatus, ProvenanceStore};
 use helix_publish::{BlueskyAdapter, ConnectedAccount, compute_huid, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
 
 fn main() {
@@ -390,6 +391,45 @@ fn run() -> Result<(), String> {
             println!("archived mastodon {} record {}", mode, record.remote_id);
             Ok(())
         }
+        "anchor-cid" => {
+            let cid = args
+                .next()
+                .ok_or_else(|| "missing <cid> for anchor-cid".to_string())?;
+            let opts = parse_common_flags(args.collect())?;
+            let store = ProvenanceStore::open(&opts.vault).map_err(|e| e.to_string())?;
+            let record = store.anchor_cid(&cid).map_err(|e| e.to_string())?;
+            println!("anchored {} — status: {}", record.cid, record.status());
+            Ok(())
+        }
+        "proof-status" => {
+            let cid = args
+                .next()
+                .ok_or_else(|| "missing <cid> for proof-status".to_string())?;
+            let opts = parse_common_flags(args.collect())?;
+            let store = ProvenanceStore::open(&opts.vault).map_err(|e| e.to_string())?;
+            match store.load_record(&cid).map_err(|e| e.to_string())? {
+                Some(record) => println!("{} — {}", record.cid, record.status()),
+                None => println!("no proof on file for {cid}"),
+            }
+            Ok(())
+        }
+        "proofs" => {
+            let opts = parse_common_flags(args.collect())?;
+            let store = ProvenanceStore::open(&opts.vault).map_err(|e| e.to_string())?;
+            let records = store.list_records().map_err(|e| e.to_string())?;
+            if records.is_empty() {
+                println!("no proofs on file");
+                return Ok(());
+            }
+            for r in &records {
+                let status = match r.status() {
+                    AnchorStatus::Pending => "pending",
+                    AnchorStatus::Confirmed => "confirmed",
+                };
+                println!("{} — {}", r.cid, status);
+            }
+            Ok(())
+        }
         other => Err(format!("unknown command: {other}")),
     }
 }
@@ -517,6 +557,9 @@ fn print_help() {
     println!("  connect-mastodon <instance> <handle> [--vault <dir>] [--access-token <token>]");
     println!("  publish-mastodon <instance> <handle> <text> [--vault <dir>] [--access-token <token>]");
     println!("  archive-mastodon <instance> <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]");
+    println!("  anchor-cid <cid> [--vault <dir>]");
+    println!("  proof-status <cid> [--vault <dir>]");
+    println!("  proofs [--vault <dir>]");
     println!("\nBluesky auth:");
     println!("  Set BLUESKY_APP_PASSWORD env var, or pass --app-password per command.");
     println!("\nMastodon auth:");
