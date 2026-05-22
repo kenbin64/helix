@@ -507,6 +507,32 @@ fn now_ms() -> u128 {
 		.as_millis()
 }
 
+/// Compute a HUID (Helix Unique Identifier) for a published entry.
+///
+/// HUID is a vault-private, stable identifier for outbound content:
+///
+/// ```text
+/// blake3(cid_salt || "huid-v1" || canonical_cid_hex)
+/// ```
+///
+/// * `cid_salt` — 32-byte vault salt from `HelixIdentity::cid_salt()`.
+/// * `text`     — canonical text of the published content (before any
+///                platform trimming — pass `text.trim()` to match what
+///                adapters actually send).
+///
+/// The canonical CID (`blake3(text_bytes)`) is computed internally so the
+/// caller only needs to supply the raw text.
+pub fn compute_huid(cid_salt: &[u8; 32], text: &str) -> String {
+	// Canonical CID: un-salted blake3 of text bytes (public, reproducible).
+	let canonical_cid = blake3::hash(text.as_bytes()).to_hex().to_string();
+	// HUID: blake3(cid_salt || "huid-v1" || canonical_cid_hex)
+	let mut hasher = blake3::Hasher::new();
+	hasher.update(cid_salt);
+	hasher.update(b"huid-v1");
+	hasher.update(canonical_cid.as_bytes());
+	hasher.finalize().to_hex().to_string()
+}
+
 fn rfc3339_now() -> String {
 	Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
@@ -519,6 +545,31 @@ fn parse_post_rkey(uri: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn compute_huid_is_deterministic() {
+		let salt = [1u8; 32];
+		let h1 = compute_huid(&salt, "hello world");
+		let h2 = compute_huid(&salt, "hello world");
+		assert_eq!(h1, h2);
+	}
+
+	#[test]
+	fn compute_huid_is_vault_private() {
+		let salt_a = [1u8; 32];
+		let salt_b = [2u8; 32];
+		let h_a = compute_huid(&salt_a, "hello world");
+		let h_b = compute_huid(&salt_b, "hello world");
+		assert_ne!(h_a, h_b, "same text, different vault → different HUID");
+	}
+
+	#[test]
+	fn compute_huid_returns_64_char_hex() {
+		let salt = [0u8; 32];
+		let huid = compute_huid(&salt, "test");
+		assert_eq!(huid.len(), 64, "blake3 produces 32 bytes = 64 hex chars");
+		assert!(huid.chars().all(|c| c.is_ascii_hexdigit()), "HUID must be hex");
+	}
 
 	#[test]
 	fn connect_requires_auth_material() {

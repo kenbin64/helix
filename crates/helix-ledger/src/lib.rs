@@ -125,6 +125,15 @@ impl LocalLedger {
 		&self.root
 	}
 
+	/// Return the per-vault CID salt used by this ledger instance.
+	///
+	/// Pass this to [`helix_publish::compute_huid`] when recording a
+	/// HUID for a newly published entry.
+	#[must_use]
+	pub fn cid_salt(&self) -> &[u8; 32] {
+		&self.cid_salt
+	}
+
 	/// Ingest raw text from a source label and append it to the ledger.
 	pub fn ingest_text(&self, source: impl Into<String>, text: impl Into<String>) -> io::Result<LedgerEntry> {
 		let source = source.into();

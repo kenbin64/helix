@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use helix_identity::HelixIdentity;
 use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, MastodonIngestAdapter, SocialIngestAdapter};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
-use helix_publish::{BlueskyAdapter, ConnectedAccount, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
+use helix_publish::{BlueskyAdapter, ConnectedAccount, compute_huid, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
 
 fn main() {
     if let Err(e) = run() {
@@ -170,9 +170,10 @@ fn run() -> Result<(), String> {
                 }
             };
 
+            let huid = compute_huid(ledger.cid_salt(), text.trim());
             let payload = format!(
-                "event=social_publish_sent platform=bluesky handle={} queued_id={} post_id={} permalink={} text={}",
-                account.handle, queued_id, receipt.post_id, receipt.permalink, text
+                "event=social_publish_sent platform=bluesky handle={} queued_id={} post_id={} permalink={} huid={} text={}",
+                account.handle, queued_id, receipt.post_id, receipt.permalink, huid, text
             );
             let _ = ledger
                 .ingest_text(
@@ -331,9 +332,10 @@ fn run() -> Result<(), String> {
                     return Err(err.to_string());
                 }
             };
+            let huid = compute_huid(ledger.cid_salt(), text.trim());
             let payload = format!(
-                "event=social_publish_sent platform=mastodon instance={} handle={} queued_id={} post_id={} permalink={} text={}",
-                instance_domain, account.handle, queued_id, receipt.post_id, receipt.permalink, text
+                "event=social_publish_sent platform=mastodon instance={} handle={} queued_id={} post_id={} permalink={} huid={} text={}",
+                instance_domain, account.handle, queued_id, receipt.post_id, receipt.permalink, huid, text
             );
             let _ = ledger
                 .ingest_text(
