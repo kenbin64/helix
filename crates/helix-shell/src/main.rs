@@ -4,8 +4,9 @@
 //! and runtime integrations are phased in.
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use helix_identity::HelixIdentity;
 use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, MastodonIngestAdapter, SocialIngestAdapter};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
 use helix_publish::{BlueskyAdapter, ConnectedAccount, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
@@ -29,11 +30,17 @@ fn run() -> Result<(), String> {
             print_help();
             Ok(())
         }
+        "identity" => {
+            let opts = parse_common_flags(args.collect())?;
+            let identity = HelixIdentity::load_or_create(&opts.vault).map_err(|e| e.to_string())?;
+            println!("{}", identity.handle());
+            Ok(())
+        }
         "ingest" => {
             let path = args.next().ok_or_else(|| "missing <path> for ingest".to_string())?;
             let opts = parse_common_flags(args.collect())?;
             let vault = opts.vault;
-            let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&vault)?;
             let entries = ledger.ingest_path(PathBuf::from(path)).map_err(|e| e.to_string())?;
             println!("ingested {} entries into {}", entries.len(), ledger.root().display());
             Ok(())
@@ -43,7 +50,7 @@ fn run() -> Result<(), String> {
             let opts = parse_common_flags(args.collect())?;
             let vault = opts.vault;
             let limit = opts.limit;
-            let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&vault)?;
             let hits = ledger.search(&query, limit).map_err(|e| e.to_string())?;
             if opts.json {
                 print_hits_json(&hits);
@@ -63,7 +70,7 @@ fn run() -> Result<(), String> {
         "stats" => {
             let opts = parse_common_flags(args.collect())?;
             let vault = opts.vault;
-            let ledger = LocalLedger::open(vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&vault)?;
             let entries = ledger.all_entries().map_err(|e| e.to_string())?;
             println!("vault: {}", ledger.root().display());
             println!("entries: {}", entries.len());
@@ -74,7 +81,7 @@ fn run() -> Result<(), String> {
                 .next()
                 .ok_or_else(|| "missing <handle> for connect-bluesky".to_string())?;
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = BlueskyAdapter::new(opts.app_password.clone());
             let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
             let conn = ConnectionRecord {
@@ -108,7 +115,7 @@ fn run() -> Result<(), String> {
                 .next()
                 .ok_or_else(|| "missing <text> for publish-bluesky".to_string())?;
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = BlueskyAdapter::new(opts.app_password.clone());
             let queued_id = format!("queued-{}", now_ms());
             let queued_payload = format!(
@@ -190,7 +197,7 @@ fn run() -> Result<(), String> {
             let note = args.next().unwrap_or_default();
 
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = BlueskyIngestAdapter;
 
             let record = if opts.owned {
@@ -229,7 +236,7 @@ fn run() -> Result<(), String> {
                 .next()
                 .ok_or_else(|| "missing <handle> for connect-mastodon".to_string())?;
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = MastodonAdapter::new(&instance, opts.access_token.clone());
             let account = adapter.connect(&handle).map_err(|e| e.to_string())?;
             let instance_domain = adapter.instance().trim_start_matches("https://").trim_start_matches("http://");
@@ -271,7 +278,7 @@ fn run() -> Result<(), String> {
                 .next()
                 .ok_or_else(|| "missing <text> for publish-mastodon".to_string())?;
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = MastodonAdapter::new(&instance, opts.access_token.clone());
             let instance_domain = adapter.instance().trim_start_matches("https://").trim_start_matches("http://").to_string();
             let queued_id = format!("queued-{}", now_ms());
@@ -352,7 +359,7 @@ fn run() -> Result<(), String> {
                 .ok_or_else(|| "missing <source_uri> for archive-mastodon".to_string())?;
             let note = args.next().unwrap_or_default();
             let opts = parse_common_flags(args.collect())?;
-            let ledger = LocalLedger::open(opts.vault).map_err(|e| e.to_string())?;
+            let ledger = open_ledger(&opts.vault)?;
             let adapter = MastodonIngestAdapter { instance: instance.clone() };
             let record = if opts.owned {
                 adapter
@@ -498,6 +505,7 @@ fn json_escape(input: &str) -> String {
 fn print_help() {
     println!("HELIX local search test CLI");
     println!("\nCommands:");
+    println!("  identity [--vault <dir>]");
     println!("  ingest <path> [--vault <dir>]");
     println!("  search <query> [--vault <dir>] [--limit <n>] [--json]");
     println!("  stats [--vault <dir>]");
@@ -513,6 +521,7 @@ fn print_help() {
     println!("  Generate a token at <instance>/settings/applications, then:");
     println!("  Set MASTODON_ACCESS_TOKEN env var, or pass --access-token per command.");
     println!("\nExamples:");
+    println!("  cargo run -p helix-shell -- identity --vault .helix");
     println!("  cargo run -p helix-shell -- ingest README.md");
     println!("  cargo run -p helix-shell -- ingest . --vault .helix");
     println!("  cargo run -p helix-shell -- search manifold --limit 5");
@@ -533,6 +542,15 @@ fn now_ms() -> u128 {
         .duration_since(std::time::UNIX_EPOCH)
         .expect("system time before unix epoch")
         .as_millis()
+}
+
+/// Open a vault ledger using the vault's identity-derived `cid_salt`.
+///
+/// Loads (or silently creates) the vault identity, then opens the ledger with
+/// that identity's `cid_salt` so all entries are vault-private (§3.2).
+fn open_ledger(vault: &Path) -> Result<LocalLedger, String> {
+    let identity = HelixIdentity::load_or_create(vault).map_err(|e| e.to_string())?;
+    LocalLedger::open_with_salt(vault, *identity.cid_salt()).map_err(|e| e.to_string())
 }
 
 fn sanitize_text(input: &str) -> String {

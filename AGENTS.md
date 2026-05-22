@@ -31,6 +31,7 @@ Purpose: This file is the first thing any new AI agent should read when opened i
 - `connect-mastodon <instance> <handle> [--vault <dir>] [--access-token <token>]`
 - `publish-mastodon <instance> <handle> <text> [--vault <dir>] [--access-token <token>]`
 - `archive-mastodon <instance> <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
+- `identity [--vault <dir>]` — show the vault's `helix:` handle
 
 Mastodon auth may also be provided through `MASTODON_ACCESS_TOKEN`.
 
@@ -55,8 +56,10 @@ cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limi
 
 ## Next Priority Work
 
-1. Implement Mastodon adapter with same contract shape (`PublisherAdapter` trait, ActivityPub API).
-2. Keep README and architecture docs in sync with each increment.
+1. Implement HUID (salted external identifier for published entries — `blake3(cid_salt || "huid-v1" || canonical_cid)`) in `helix-publish` publish flow.
+2. Implement `helix-provenance` OpenTimestamps anchor (batch CIDs, submit to OTS calendar, store proof).
+3. Migrate `helix-ledger` from text-file backend to SQLite + SQLCipher + FTS5.
+4. Keep README and architecture docs in sync with each increment.
 
 ## Do Not Do
 

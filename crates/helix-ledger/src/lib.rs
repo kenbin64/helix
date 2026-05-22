@@ -40,10 +40,15 @@ const SKIP_FILE_EXTS: &[&str] = &[
 /// `platform:handle`.  Upserted on each successful authentication.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConnectionRecord {
+	/// Platform identifier, e.g. `"bluesky"` or `"mastodon"`.
 	pub platform: String,
+	/// Account handle on the platform (may include `@instance` for Mastodon).
 	pub handle: String,
+	/// Decentralised identifier or instance domain.
 	pub did: String,
+	/// Short-lived access token / access JWT.
 	pub access_jwt: String,
+	/// Long-lived refresh token, if the platform issues one.
 	pub refresh_jwt: Option<String>,
 	/// Milliseconds since unix epoch when the access token expires.
 	pub expires_at_ms: i64,
@@ -82,18 +87,36 @@ pub struct SearchHit {
 pub struct LocalLedger {
 	root: PathBuf,
 	entries_file: PathBuf,
+	/// Per-vault salt used when computing salted blake3 CIDs (§3.2).
+	///
+	/// Defaults to all-zeros for the unsalted (test/backwards-compat) path.
+	/// Use [`LocalLedger::open_with_salt`] to supply the vault's real salt.
+	cid_salt: [u8; 32],
 }
 
 impl LocalLedger {
 	/// Open or create a local ledger rooted at `root`.
+	///
+	/// CIDs are computed without a salt (all-zero salt). Suitable for the test
+	/// suite and for commands that do not load a vault identity. For
+	/// production use, prefer [`LocalLedger::open_with_salt`].
 	pub fn open(root: impl Into<PathBuf>) -> io::Result<Self> {
+		Self::open_with_salt(root, [0u8; 32])
+	}
+
+	/// Open or create a local ledger rooted at `root`, using `cid_salt` for
+	/// all subsequent CID computations.
+	///
+	/// Pass `identity.cid_salt()` here so that ledger entries are
+	/// vault-private (§3.2 of ARCHITECTURE.md).
+	pub fn open_with_salt(root: impl Into<PathBuf>, cid_salt: [u8; 32]) -> io::Result<Self> {
 		let root = root.into();
 		fs::create_dir_all(&root)?;
 		let entries_file = root.join("entries.log");
 		if !entries_file.exists() {
 			File::create(&entries_file)?;
 		}
-		Ok(Self { root, entries_file })
+		Ok(Self { root, entries_file, cid_salt })
 	}
 
 	/// Return root directory used by this ledger.
@@ -107,7 +130,11 @@ impl LocalLedger {
 		let source = source.into();
 		let text = text.into();
 		let timestamp_ms = now_ms();
-		let cid = blake3::hash(text.as_bytes()).to_hex().to_string();
+		// Salted CID: blake3(cid_salt || text_bytes) — §3.2 of ARCHITECTURE.md.
+		let mut hasher = blake3::Hasher::new();
+		hasher.update(&self.cid_salt);
+		hasher.update(text.as_bytes());
+		let cid = hasher.finalize().to_hex().to_string();
 		let entry = LedgerEntry {
 			timestamp_ms,
 			cid,
