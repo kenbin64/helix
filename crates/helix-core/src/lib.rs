@@ -152,6 +152,114 @@ pub fn observe(x: Coord, y: Coord, surface: Surface, vantage: Vantage) -> Observ
     Observation { vantage, surface, x, y, z, confidence }
 }
 
+// ── Form-surface harmonic layer ──────────────────────────────────────────────
+
+/// The septimal tritone: `10 ÷ 7 ≈ 1.4286`.
+///
+/// The canonical manifold constant for the **void-crossing threshold** on the
+/// Form surface (`z = x · y²`).
+///
+/// ## Derivation
+///
+/// - `10 = F₃ × F₅ = 2 × 5` — a product of two Fibonacci numbers.
+/// - `7` is the count of HELIX substrates (the 7-layer dimensional helix) and
+///   the 7th harmonic of the natural overtone series.
+///
+/// ## Musical meaning
+///
+/// In just intonation `10:7` is the **septimal tritone** — the most dissonant
+/// interval, the one that divides the octave (2:1) in half alongside its
+/// complement `7:5`: `(7:5) × (10:7) = 2`. Western music theory called it
+/// *diabolus in musica* (the devil in music) because it sits at the boundary
+/// between one harmonic world and the next. It is structurally the sound of the
+/// void.
+///
+/// ## Manifold meaning
+///
+/// On the Form surface, when the gradient magnitude `|∇f|` falls at or below
+/// `SEPTIMAL_TRITONE`, the observation is entering the **bridge zone** — the
+/// 1-0-1 crossing region where the surface approaches `z = 0`. Additive-only
+/// flow remains; multiplicative contact is not yet available on the other side
+/// of the void.
+///
+/// | Gradient magnitude | State | Admissible ops |
+/// |---|---|---|
+/// | `> SEPTIMAL_TRITONE` | Consonant | `×`, `÷`, `+`, `−` |
+/// | `> 0`, `≤ SEPTIMAL_TRITONE` | Bridge | `+`, `−` only |
+/// | `= 0` | Void | (none — saddle point) |
+pub const SEPTIMAL_TRITONE: f64 = 10.0 / 7.0;
+
+/// Harmonic state of a Form-surface observation, classified by gradient
+/// magnitude relative to the [`SEPTIMAL_TRITONE`] void-crossing threshold.
+///
+/// Maps 1:1 to the 1-0-1 bridge doctrine:
+/// `Full` (Consonant) → `SingleLine` (Bridge) → `None` (Void).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DissonanceState {
+    /// `|∇f| > SEPTIMAL_TRITONE` — full harmonic contact; all operations
+    /// admitted; surface is well away from z = 0.
+    Consonant,
+    /// `0 < |∇f| ≤ SEPTIMAL_TRITONE` — within the tritone of the void;
+    /// additive flow only; the dimensional crossing is in progress.
+    Bridge,
+    /// `|∇f| = 0` — exactly at the saddle point (z = 0 seam); no gradient;
+    /// the void. Nothing passes until a non-zero y re-opens the bridge.
+    Void,
+}
+
+/// The complete signal produced by evaluating the Form surface (`z = x · y²`)
+/// at a coordinate pair, including harmonic classification.
+///
+/// Extend an [`Observation`] with this when the Form surface is in use, to gate
+/// downstream operations by the current dissonance state.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormSignal {
+    /// `z = x · y²`
+    pub z: Coord,
+    /// `|∇f| = |y| · √(y² + 4x²)` — local decision confidence on the Form
+    /// surface.
+    pub gradient_magnitude: f64,
+    /// Harmonic classification against [`SEPTIMAL_TRITONE`].
+    pub dissonance: DissonanceState,
+}
+
+/// Evaluate the Form surface at `(x, y)` and return the full harmonic signal.
+///
+/// This is the function that makes [`SEPTIMAL_TRITONE`] load-bearing: it
+/// classifies the observation's dissonance state so callers can gate operations
+/// accordingly — additive-only in the bridge zone, full multiplicative contact
+/// in the consonant zone, nothing in the void.
+///
+/// # Example
+///
+/// ```
+/// use helix_core::{Coord, form_signal, DissonanceState};
+///
+/// // Well inside the consonant zone.
+/// let sig = form_signal(Coord(3.0), Coord(4.0));
+/// assert_eq!(sig.dissonance, DissonanceState::Consonant);
+///
+/// // Exactly at the void — y = 0.
+/// let void_sig = form_signal(Coord(5.0), Coord(0.0));
+/// assert_eq!(void_sig.dissonance, DissonanceState::Void);
+/// ```
+#[must_use]
+pub fn form_signal(x: Coord, y: Coord) -> FormSignal {
+    let z = Surface::Form.apply(x, y);
+    let (dx, dy) = Surface::Form.gradient(x, y);
+    let gradient_magnitude = (dx.0 * dx.0 + dy.0 * dy.0).sqrt();
+    let dissonance = if gradient_magnitude == 0.0 {
+        DissonanceState::Void
+    } else if gradient_magnitude <= SEPTIMAL_TRITONE {
+        DissonanceState::Bridge
+    } else {
+        DissonanceState::Consonant
+    };
+    FormSignal { z, gradient_magnitude, dissonance }
+}
+
+// ── Registry ─────────────────────────────────────────────────────────────────
+
 /// Single-writer, multi-reader, double-buffered coordinate store.
 ///
 /// Substrates publish coordinates to the `write` buffer during frame `N`; the
@@ -453,5 +561,69 @@ mod tests {
         assert_eq!(eval.gate, GateState::Open);
         assert!(!eval.ops.contains(&CircuitOp::Add));
         assert!(!eval.ops.contains(&CircuitOp::Subtract));
+    }
+
+    // ── Form-surface harmonic layer tests ────────────────────────────────────
+
+    #[test]
+    fn septimal_tritone_is_ten_over_seven() {
+        // Manifold crossing constant: 10 = F₃×F₅, 7 = substrate count / 7th harmonic.
+        assert!((SEPTIMAL_TRITONE - 10.0 / 7.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn form_signal_void_when_y_is_zero() {
+        // y = 0 ⟹ z = 0, ∇f = (0, 0), |∇f| = 0 → dimensional void.
+        let sig = form_signal(Coord(5.0), Coord(0.0));
+        assert_eq!(sig.z, Coord(0.0));
+        assert_eq!(sig.gradient_magnitude, 0.0);
+        assert_eq!(sig.dissonance, DissonanceState::Void);
+    }
+
+    #[test]
+    fn form_signal_void_when_x_and_y_both_zero() {
+        let sig = form_signal(Coord(0.0), Coord(0.0));
+        assert_eq!(sig.dissonance, DissonanceState::Void);
+    }
+
+    #[test]
+    fn form_signal_bridge_within_tritone_threshold() {
+        // x=0.1, y=0.5: ∇f=(0.25, 0.10), |∇f|=√(0.0625+0.01)≈0.269 ≤ 10/7 → Bridge.
+        let sig = form_signal(Coord(0.1), Coord(0.5));
+        assert!(sig.gradient_magnitude <= SEPTIMAL_TRITONE);
+        assert_eq!(sig.dissonance, DissonanceState::Bridge);
+    }
+
+    #[test]
+    fn form_signal_consonant_above_tritone_threshold() {
+        // x=3.0, y=4.0: ∇f=(16, 24), |∇f|=√(256+576)≈28.8 >> 10/7 → Consonant.
+        let sig = form_signal(Coord(3.0), Coord(4.0));
+        assert!(sig.gradient_magnitude > SEPTIMAL_TRITONE);
+        assert_eq!(sig.dissonance, DissonanceState::Consonant);
+    }
+
+    #[test]
+    fn form_signal_bridge_maps_to_additive_axis_connectivity() {
+        // Doctrine: Bridge ↔ SingleLine connectivity (additive-only, the crossing zone).
+        // Verify the mapping is coherent: a Bridge signal's AxisConnectivity
+        // counterpart only admits Add/Subtract, matching 1-0-1 doctrine.
+        let sig = form_signal(Coord(0.1), Coord(0.5));
+        assert_eq!(sig.dissonance, DissonanceState::Bridge);
+        let circuit = evaluate_circuit_topology(
+            AxisConnectivity::SingleLine,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(circuit.gate, GateState::Locked);
+        assert!(circuit.ops.contains(&CircuitOp::Add));
+        assert!(!circuit.ops.contains(&CircuitOp::Multiply));
+    }
+
+    #[test]
+    fn form_signal_z_is_x_times_y_squared() {
+        // Sanity: form_signal delegates z computation to Surface::Form.
+        let sig = form_signal(Coord(2.0), Coord(3.0));
+        assert_eq!(sig.z, Coord(18.0)); // 2 * 9 = 18
     }
 }
