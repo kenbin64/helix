@@ -5,6 +5,7 @@
 //! The vault path is supplied by the frontend on every call so commands are
 //! stateless — no shared Rust state needed.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde::Serialize;
@@ -663,6 +664,27 @@ pub fn cmd_oracle_ask(
             })
         }
     }
+}
+
+// ── Node metadata ────────────────────────────────────────────────────────────
+
+/// Retrieve all stored metadata for a vault node (keys: tags, notes, …).
+#[tauri::command]
+pub fn cmd_get_node_meta(vault: String, cid: String) -> Result<HashMap<String, String>, String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.get_node_meta(&cid).map_err(|e| e.to_string())
+}
+
+/// Persist a single metadata key/value for a vault node.
+#[tauri::command]
+pub fn cmd_set_node_meta(
+    vault: String,
+    cid:   String,
+    key:   String,
+    value: String,
+) -> Result<(), String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.set_node_meta(&cid, &key, &value).map_err(|e| e.to_string())
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────

@@ -64,25 +64,57 @@ function m4mul(a, b) {
 
 // ── GLSL shaders ──────────────────────────────────────────────────────────────
 const NODE_V = `#version 300 es
-in vec3 a_pos; in float a_sz; in vec4 a_col;
+in vec3 a_pos; in float a_sz; in vec4 a_col; in float a_type;
 uniform mat4 u_vp;
 out vec4 v_col;
+out float v_type;
 void main(){
   vec4 cp=u_vp*vec4(a_pos,1.0);
   gl_Position=cp;
   gl_PointSize=clamp(a_sz*380.0/cp.w,2.0,48.0);
   v_col=a_col;
+  v_type=a_type;
 }`;
 
-const NODE_F = `#version 300 es
+// CARD_F: unified fragment shader — circle (oracle), file card (rounded rect), folder (diamond)
+const CARD_F = `#version 300 es
 precision mediump float;
-in vec4 v_col; out vec4 o;
+in vec4 v_col;
+in float v_type;   // 0=circle  1=file-card  2=folder
+out vec4 o;
 void main(){
-  vec2 d=gl_PointCoord*2.0-1.0;
-  float r2=dot(d,d);
-  if(r2>1.0) discard;
-  float e=1.0-smoothstep(0.35,1.0,sqrt(r2));
-  o=vec4(v_col.rgb, v_col.a*e);
+  vec2 uv = gl_PointCoord * 2.0 - 1.0;
+
+  if (v_type > 1.5) {
+    // Folder: diamond / rhombus
+    float d = abs(uv.x) + abs(uv.y);
+    if (d > 1.10) discard;
+    float edge = 1.0 - smoothstep(0.86, 1.08, d);
+    float inner = smoothstep(0.60, 0.86, d);
+    o = vec4(mix(v_col.rgb * 1.5, v_col.rgb * 0.25, inner) * edge, v_col.a * edge);
+    return;
+  }
+
+  if (v_type > 0.5) {
+    // File card: rounded rectangle SDF
+    vec2 b = vec2(0.70, 0.50);
+    float r = 0.10;
+    vec2 q = abs(uv) - b;
+    float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    if (sd > 0.0) discard;
+    float rim  = 1.0 - smoothstep(-0.08, 0.0, sd);
+    float body = 1.0;
+    vec3 bodyCol = v_col.rgb * 0.16;
+    vec3 rimCol  = v_col.rgb * 1.40;
+    o = vec4(mix(bodyCol, rimCol, rim), v_col.a * body);
+    return;
+  }
+
+  // Circle — oracle / social nodes
+  float r2 = dot(uv, uv);
+  if (r2 > 1.0) discard;
+  float e = 1.0 - smoothstep(0.35, 1.0, sqrt(r2));
+  o = vec4(v_col.rgb, v_col.a * e);
 }`;
 
 const EDGE_V = `#version 300 es
@@ -167,6 +199,7 @@ export class ManifoldSurface {
     this._lbc = labelCanvas;
     this._gl = null;
     this._lbctx = null;
+    this._vpLast = null;  // cached each frame for getVP() / getScreenPos()
 
     // Node pool: {id, pos, vel, home, label, source, segs, relevance, type, col, opacity, answer?}
     this._nodes = [];
@@ -193,6 +226,7 @@ export class ManifoldSurface {
     // Pending updates (SAMPLE queue)
     this._pendNodes = null;
     this._pendOracle = null;
+    this._onFolderExplodeCb = null;
     this._lensTerms = [];
 
     this._t = 0;
@@ -209,6 +243,18 @@ export class ManifoldSurface {
 
   /** Register callback invoked when user selects a node. cb(node) */
   onNodeSelect(cb) { this._onNodeSelectCb = cb; }
+
+  /** Register callback invoked when a folder node is exploded. cb(matchingNodes) */
+  onFolderExplode(cb) { this._onFolderExplodeCb = cb; }
+
+  /** Returns the current view-projection matrix (for external HUD projection). */
+  getVP() { return this._vpLast; }
+
+  /** Project a world-space position to [screenX, screenY], or null if behind camera. */
+  getScreenPos(worldPos) {
+    if (!this._vpLast) return null;
+    return this._project(worldPos, this._vpLast);
+  }
 
   /** Schedule a node update from vault search results. */
   setNodes(hits) { this._pendNodes = hits; }
@@ -244,7 +290,7 @@ export class ManifoldSurface {
     this._gl = gl;
     this._lbctx = this._lbc.getContext('2d');
 
-    this._prog.node = this._mkProg(NODE_V, NODE_F);
+    this._prog.node = this._mkProg(NODE_V, CARD_F);
     this._prog.edge = this._mkProg(EDGE_V, EDGE_F);
     if (!this._prog.node || !this._prog.edge) return;
 
@@ -303,7 +349,7 @@ export class ManifoldSurface {
 
   _initBufs() {
     const gl = this._gl;
-    const NSTRIDE = 8 * 4;  // pos[3] sz[1] col[4] = 8 floats
+    const NSTRIDE = 9 * 4;  // pos[3] sz[1] col[4] type[1] = 9 floats × 4 bytes
 
     this._buf.nodeVBO = gl.createBuffer();
     this._buf.nodeVAO = gl.createVertexArray();
@@ -313,9 +359,11 @@ export class ManifoldSurface {
     const ap = gl.getAttribLocation(np, 'a_pos');
     const as = gl.getAttribLocation(np, 'a_sz');
     const ac = gl.getAttribLocation(np, 'a_col');
+    const at = gl.getAttribLocation(np, 'a_type');
     gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 3, gl.FLOAT, false, NSTRIDE, 0);
     gl.enableVertexAttribArray(as); gl.vertexAttribPointer(as, 1, gl.FLOAT, false, NSTRIDE, 12);
     gl.enableVertexAttribArray(ac); gl.vertexAttribPointer(ac, 4, gl.FLOAT, false, NSTRIDE, 16);
+    if (at >= 0) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 1, gl.FLOAT, false, NSTRIDE, 32); }
     gl.bindVertexArray(null);
 
     const ESTRIDE = 4 * 4;  // pos[3] a[1] = 4 floats
@@ -372,10 +420,10 @@ export class ManifoldSurface {
   _render() {
     const gl = this._gl; if (!gl) return;
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const vp = this._vp();
-    this._drawEdges(vp);
-    this._drawNodes(vp);
-    this._drawLabels(vp);
+    this._vpLast = this._vp();
+    this._drawEdges(this._vpLast);
+    this._drawNodes(this._vpLast);
+    this._drawLabels(this._vpLast);
   }
 
   // ── Node ingestion ──────────────────────────────────────────────────────────
@@ -399,6 +447,7 @@ export class ManifoldSurface {
         seen.add(h.cid);
       } else {
         const home = sourceHome(h.source, h.cid);
+        const typeId = h.source?.startsWith('file://') ? 1.0 : 0.0;
         this._nodes.push({
           id: h.cid,
           pos: v3.cp(home),
@@ -408,7 +457,8 @@ export class ManifoldSurface {
           source: h.source,
           segs: parseSegs(h.source),
           relevance: rel,
-          type: 'vault',
+          type: typeId === 1.0 ? 'file' : 'vault',
+          typeId,
           col: nsColor(h.source),
           opacity: 0,
         });
@@ -422,6 +472,7 @@ export class ManifoldSurface {
     }
 
     this._rebuildEdges();
+    this._deriveFolderNodes();
 
     // Fly camera to centroid of top-relevance nodes — the lens repositions
     const top = this._nodes.filter(n => n.relevance > 0.4);
@@ -432,6 +483,62 @@ export class ManifoldSurface {
       this._cam.focalT = [cx, cy, cz];
       this._cam.rT = Math.max(40, Math.min(90, 45 + Math.sqrt(top.length) * 5));
     }
+  }
+
+  // Derive implicit folder nodes from loaded file nodes (1 folder per unique parent path).
+  _deriveFolderNodes() {
+    const folderMap = new Map();
+    for (const n of this._nodes) {
+      if (n.typeId !== 1.0) continue;
+      const segs = parseSegs(n.source);
+      if (segs.length < 2) continue;
+      const key = segs.slice(0, -1).join('/');
+      if (!folderMap.has(key)) folderMap.set(key, { children: [], segs: segs.slice(0, -1) });
+      folderMap.get(key).children.push(n);
+    }
+    const existing = new Set(this._nodes.filter(n => n.type === 'folder').map(n => n.id));
+    for (const [key, { children, segs }] of folderMap) {
+      const fid = 'folder:' + key;
+      if (existing.has(fid)) continue;
+      const cx = children.reduce((s, n) => s + n.home[0], 0) / children.length;
+      const cy = children.reduce((s, n) => s + n.home[1], 0) / children.length + 9;
+      const cz = children.reduce((s, n) => s + n.home[2], 0) / children.length;
+      const home = [cx, cy, cz];
+      this._nodes.push({
+        id: fid,
+        pos: v3.cp(home),
+        vel: v3.mk(),
+        home,
+        label: '\uD83D\uDCC1 ' + (segs[segs.length - 1] || key),
+        source: 'folder://' + key,
+        segs,
+        folderKey: key,
+        childCount: children.length,
+        relevance: 0.55,
+        type: 'folder',
+        typeId: 2.0,
+        col: [0.94, 0.82, 0.50],  // amber
+        opacity: 0,
+      });
+    }
+  }
+
+  // Explode a folder: dim non-members, brighten members, fly camera.
+  _explodeFolder(folderKey) {
+    const match = n => {
+      if (n.type === 'folder') return n.folderKey?.startsWith(folderKey);
+      return parseSegs(n.source).slice(0, -1).join('/').startsWith(folderKey);
+    };
+    const inSet = this._nodes.filter(match);
+    for (const n of this._nodes) n.relevance = match(n) ? 1.0 : 0.05;
+    if (inSet.length > 0) {
+      const cx = inSet.reduce((s, n) => s + n.home[0], 0) / inSet.length;
+      const cy = inSet.reduce((s, n) => s + n.home[1], 0) / inSet.length;
+      const cz = inSet.reduce((s, n) => s + n.home[2], 0) / inSet.length;
+      this._cam.focalT = [cx, cy, cz];
+      this._cam.rT = Math.max(18, Math.min(65, 14 + inSet.length * 1.4));
+    }
+    if (this._onFolderExplodeCb) this._onFolderExplodeCb(inSet);
   }
 
   _ingestOracle(ans) {
@@ -590,7 +697,7 @@ export class ManifoldSurface {
 
   _uploadNodes() {
     const gl = this._gl; if (!gl || !this._nodes.length) return;
-    const FLOATS = 8;
+    const FLOATS = 9;  // pos[3] sz[1] col[4] type[1]
     const buf = new Float32Array(this._nodes.length * FLOATS);
     const t = this._t;
     const selId = this._nodes[this._sel]?.id;
@@ -599,20 +706,20 @@ export class ManifoldSurface {
       const n = this._nodes[i];
       const off = i * FLOATS;
       buf[off] = n.pos[0]; buf[off + 1] = n.pos[1]; buf[off + 2] = n.pos[2];
-      // Size — perspective scaling handled in vertex shader
       let sz;
       if (n.id === selId) sz = 9.0 + Math.sin(t * 3.5) * 1.2;
       else if (n.type === 'oracle') sz = 7.0 + Math.sin(t * 2.2) * 0.9;
+      else if (n.type === 'folder') sz = 6.5 + Math.sin(t * 1.4) * 0.4;
       else if (i === this._hov) sz = 7.5;
       else sz = 2.0 + n.relevance * 3.0;
       buf[off + 3] = sz;
-      // Color — brighter for selected/oracle
       const [r, g, b] = n.col;
       const boost = (n.id === selId) ? 1.35 : (n.type === 'oracle' ? 1.15 : 1.0);
       buf[off + 4] = Math.min(1, r * boost);
       buf[off + 5] = Math.min(1, g * boost);
       buf[off + 6] = Math.min(1, b * boost);
       buf[off + 7] = n.opacity;
+      buf[off + 8] = n.typeId ?? 0;  // 0=circle  1=file-card  2=folder
     }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this._buf.nodeVBO);
@@ -676,15 +783,19 @@ export class ManifoldSurface {
       const s = this._project(n.pos, vp);
       if (!s) continue;
 
-      if (isSel || isHov || n.type === 'oracle') {
+      if (isSel || isHov || n.type === 'oracle' || n.type === 'folder') {
         ctx.font = `${isSel ? 12 : 11}px system-ui,sans-serif`;
         ctx.fillStyle = `rgba(212,208,200,${Math.max(n.opacity, 0.9)})`;
-        const label = n.label.slice(0, 52) + (n.label.length > 52 ? '…' : '');
+        const label = n.label.slice(0, 52) + (n.label.length > 52 ? '\u2026' : '');
         ctx.fillText(label, s[0] + 11, s[1] + 4);
         if (n.type === 'oracle') {
           ctx.font = '9px system-ui,sans-serif';
           ctx.fillStyle = 'rgba(127,255,207,0.7)';
-          ctx.fillText('◈ oracle', s[0] + 11, s[1] + 16);
+          ctx.fillText('\u25C8 oracle', s[0] + 11, s[1] + 16);
+        } else if (n.type === 'folder') {
+          ctx.font = '9px system-ui,sans-serif';
+          ctx.fillStyle = 'rgba(240,210,80,0.65)';
+          ctx.fillText(`${n.childCount || '?'} items`, s[0] + 11, s[1] + 16);
         }
       } else if (n.relevance > 0.65) {
         // Subtle namespace label for high-relevance nodes
@@ -703,6 +814,48 @@ export class ManifoldSurface {
       ctx.fillText('Move the lens through your vault', this._w / 2, this._h / 2);
       ctx.textAlign = 'left';
     }
+
+    this._drawCursor(ctx);
+  }
+
+  // 3D cursor glyph — drawn on the label canvas each frame
+  _drawCursor(ctx) {
+    const x = this._mx, y = this._my;
+    if (x === 0 && y === 0) return;
+    ctx.save();
+    if (this._hov >= 0 && this._vpLast) {
+      // Targeting ring + tick marks around hovered node
+      const s = this._project(this._nodes[this._hov].pos, this._vpLast);
+      if (s) {
+        ctx.strokeStyle = 'rgba(74,158,255,0.65)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(s[0], s[1], 19, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 2) {
+          const ox = Math.cos(a), oy = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(s[0] + ox * 14, s[1] + oy * 14);
+          ctx.lineTo(s[0] + ox * 23, s[1] + oy * 23);
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Crosshair + small ring
+      const sz = 8;
+      ctx.strokeStyle = 'rgba(74,158,255,0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - sz, y); ctx.lineTo(x - 3, y);
+      ctx.moveTo(x + 3, y); ctx.lineTo(x + sz, y);
+      ctx.moveTo(x, y - sz); ctx.lineTo(x, y - 3);
+      ctx.moveTo(x, y + 3); ctx.lineTo(x, y + sz);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Project world position → screen coordinates
@@ -740,7 +893,7 @@ export class ManifoldSurface {
       if (d < bestD) { bestD = d; best = i; }
     }
     this._hov = best;
-    this._glc.style.cursor = best >= 0 ? 'pointer' : 'default';
+    this._glc.style.cursor = 'none';  // custom cursor drawn on label canvas
   }
 
   _onDown(e) {
@@ -761,8 +914,13 @@ export class ManifoldSurface {
     const n = this._nodes[this._hov];
     this._sel = this._hov;
 
-    // 1-0-1 dimensional crossing: fly camera toward selected node (the bridge)
-    // z becomes the next x — camera moves through the SingleLine contact point
+    if (n.type === 'folder') {
+      // Dimensional traversal: explode the folder
+      this._explodeFolder(n.folderKey);
+      return;
+    }
+
+    // File / vault / oracle node — fly camera in + notify host
     this._cam.focalT = v3.cp(n.pos);
     this._cam.rT = Math.max(20, this._cam.rT * 0.55);
     this._cam.thetaT += 0.08;  // slight orbit for depth cue

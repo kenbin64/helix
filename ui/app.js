@@ -60,6 +60,9 @@ export const helix = {
   oracleAvailable: () => invoke('cmd_oracle_available', {}),
   nlSearch: (vault, query, limit = 20) => invoke('cmd_nl_search', { vault, query, limit }),
   oracleAsk: (vault, question, limit = 13) => invoke('cmd_oracle_ask', { vault, question, limit }),
+  // Node metadata — editable in the 3D file-card HUD
+  getNodeMeta: (vault, cid) => invoke('cmd_get_node_meta', { vault, cid }),
+  setNodeMeta: (vault, cid, key, value) => invoke('cmd_set_node_meta', { vault, cid, key, value }),
 };
 
 // ── State ─────────────────────────────────────────────────────────────────────

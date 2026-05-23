@@ -1184,10 +1184,16 @@ table.results td {
   display: block;
 }
 
-.manifold-gl     { z-index: 1; }
-.manifold-labels { z-index: 2; pointer-events: none; }
+.manifold-gl {
+  z-index: 1;
+}
 
-/* Floating lens bar � bottom centre; the y vector input */
+.manifold-labels {
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Floating lens bar � bottom centre; the y vector input */
 .manifold-lens {
   position: absolute;
   bottom: 28px;
@@ -1275,4 +1281,136 @@ table.results td {
 .lens-oracle-dot--online {
   background: #7fffcf;
   box-shadow: 0 0 7px rgba(127, 255, 207, 0.65);
+}
+
+/* ── FileCard HUD — sci-fi floating metadata overlay ─────────────────────── */
+.fcard-hud {
+  position: absolute;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.fcard-glass {
+  pointer-events: all;
+  background: rgba(7, 11, 20, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(74, 158, 255, 0.28);
+  border-radius: 12px;
+  min-width: 300px;
+  max-width: 360px;
+  padding: 12px 14px;
+  box-shadow:
+    0 0 36px rgba(74, 158, 255, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  font-family: var(--font);
+  font-size: 12px;
+}
+
+.fcard-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(74, 158, 255, 0.12);
+}
+
+.fcard-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.fcard-name {
+  flex: 1;
+  color: #d4d0c8;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fcard-close {
+  background: none;
+  border: none;
+  color: rgba(212, 208, 200, 0.40);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+  flex-shrink: 0;
+}
+
+.fcard-close:hover {
+  color: #d4d0c8;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.fcard-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+.fcard-lbl {
+  color: rgba(74, 158, 255, 0.60);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  flex-shrink: 0;
+  width: 50px;
+}
+
+.fcard-val {
+  color: rgba(212, 208, 200, 0.78);
+  flex: 1;
+  word-break: break-all;
+  font-size: 11px;
+}
+
+.fcard-val.mono,
+.fcard-cid-inline {
+  font-family: monospace;
+  font-size: 10px;
+}
+
+/* Editable fields — light blue tinted glass look */
+.fcard-edit {
+  background: rgba(74, 158, 255, 0.07);
+  border: 1px solid rgba(74, 158, 255, 0.16);
+  border-radius: 5px;
+  padding: 3px 7px;
+  outline: none;
+  cursor: text;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  min-height: 22px;
+  color: #cdd8e8;
+}
+
+.fcard-edit:empty::before {
+  content: attr(placeholder);
+  color: rgba(74, 158, 255, 0.28);
+  pointer-events: none;
+}
+
+.fcard-edit:hover {
+  background: rgba(74, 158, 255, 0.11);
+  border-color: rgba(74, 158, 255, 0.30);
+}
+
+.fcard-edit:focus {
+  background: rgba(74, 158, 255, 0.14);
+  border-color: rgba(74, 158, 255, 0.48);
+  box-shadow: 0 0 0 2px rgba(74, 158, 255, 0.09),
+    inset 0 1px 0 rgba(74, 158, 255, 0.06);
+}
+
+.fcard-edit-block {
+  display: block;
+  min-height: 52px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }

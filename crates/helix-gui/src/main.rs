@@ -46,6 +46,9 @@ fn main() {
             commands::cmd_oracle_available,
             commands::cmd_nl_search,
             commands::cmd_oracle_ask,
+            // Node metadata (tags, notes — editable in 3D HUD)
+            commands::cmd_get_node_meta,
+            commands::cmd_set_node_meta,
         ])
         .run(tauri::generate_context!())
         .expect("error while running HELIX");

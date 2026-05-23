@@ -573,6 +573,31 @@ impl LocalLedger {
 		self.set_config("system://config/blacklist", &patterns.join("\n"))
 	}
 
+	/// Get all stored metadata for a node by CID (keys are short names like "tags", "notes").
+	pub fn get_node_meta(&self, cid: &str) -> io::Result<HashMap<String, String>> {
+		let prefix = format!("meta://node/{}/", cid);
+		let mut stmt = self.conn.prepare(
+			"SELECT y, z FROM lenses WHERE y LIKE ?1"
+		).map_err(db_err)?;
+		let rows = stmt.query_map(
+			rusqlite::params![format!("{}%", prefix)],
+			|row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+		).map_err(db_err)?;
+		let mut map = HashMap::new();
+		for row in rows {
+			let (full_key, val) = row.map_err(db_err)?;
+			let short = full_key.strip_prefix(&prefix).unwrap_or(&full_key).to_string();
+			map.insert(short, val);
+		}
+		Ok(map)
+	}
+
+	/// Set a metadata key/value for a vault node.
+	pub fn set_node_meta(&self, cid: &str, key: &str, value: &str) -> io::Result<()> {
+		let full_key = format!("meta://node/{}/{}", cid, key);
+		self.set_config(&full_key, value)
+	}
+
 	/// Returns `true` if vault UI lock is enabled.
 	pub fn vault_lock_enabled(&self) -> bool {
 		self.get_config("vault:lock_verifier")
