@@ -58,8 +58,20 @@ cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limi
 
 1. Implement HUID (salted external identifier for published entries — `blake3(cid_salt || "huid-v1" || canonical_cid)`) in `helix-publish` publish flow.
 2. Implement `helix-provenance` OpenTimestamps anchor (batch CIDs, submit to OTS calendar, store proof).
-3. Migrate `helix-ledger` from text-file backend to SQLite + SQLCipher + FTS5.
-4. Keep README and architecture docs in sync with each increment.
+3. Keep README and architecture docs in sync with each increment.
+
+## Commercial Model (load-bearing — read before any distribution work)
+
+$30 one-time purchase. Customer owns forever. Vendor retains zero control.
+
+- **No license server, no activation endpoint, no kill switch** — ever.
+- **No telemetry, no analytics, no crash reporter, no update ping** — ever.
+- **No usage record retained by vendor** — structurally impossible, not policy.
+- Only retained record: the payment processor transaction.
+
+Full rationale: `decisions/0008-commercial-model.md` and `GOVERNANCE.md §14`.
+
+Any code that phones home for any reason violates this covenant and must be removed.
 
 ## Do Not Do
 

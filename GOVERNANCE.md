@@ -242,6 +242,34 @@ This is the operational extension of §6 into the third-party domain: for *your*
 
 ---
 
+---
+
+## §14 — The Commercial Covenant
+
+> **$30. Once. Yours forever. We retain zero.**
+
+HELIX is sold once to one person for one price. The financial transaction is the entirety of the vendor-customer relationship. After that exchange:
+
+1. **No off switch.** The vendor retains zero technical ability to deactivate, degrade, or revoke the software. There is no license-check server, no activation token, no remote kill mechanism. A network outage, a vendor bankruptcy, a policy change, a government order served on the vendor — none of these can affect the customer's copy. It is theirs.
+
+2. **Zero monitoring.** The binary contains no telemetry, no analytics, no crash reporter, no update pinger, no usage counter, no device fingerprint. The software does not know it has been installed, and neither does the vendor.
+
+3. **Zero usage records.** The vendor retains no record of what the customer does, searches, publishes, stores, or observes. The vault is private not because of a policy, but because the vendor has no channel through which to learn anything about it. The privacy guarantee is structural, not contractual.
+
+4. **One retained record.** The payment processor records the financial transaction. That is the complete extent of vendor-side data about the customer.
+
+**Engineering consequences (non-negotiable):**
+
+- No license-validation network call anywhere in the codebase — ever.
+- No telemetry library, no analytics SDK, no third-party tracking pixel.
+- No vendor-controlled update mechanism that could substitute code after purchase.
+- Distribution artifact must be self-contained and buildable from source with no vendor-operated dependency (crates.io and standard toolchains are acceptable; a vendor-hosted activation endpoint is not).
+- Any future tier or feature must be resolved at build time or by local vault state — never by a phone-home.
+
+This is the commercial expression of §6 (local-first), §12 (the mirror is the truth), and §7 (opaque inside): the user's vault is the primary, the vendor is not a participant in its operation, and the vendor cannot see inside it — not because the vendor chooses not to look, but because the architecture provides no window.
+
+---
+
 ## The Trinity (one sentence)
 
 > **Stand somewhere. Look at a pair. The product is given.**
