@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 use helix_identity::HelixIdentity;
 use helix_ingest::{ArchiveMode, BlueskyIngestAdapter, MastodonIngestAdapter, SocialIngestAdapter};
+use helix_core::{IntegrityState, TraversalMode};
+use helix_eval::{evaluate, Choice};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
 use helix_provenance::{AnchorStatus, ProvenanceStore};
 use helix_publish::{BlueskyAdapter, ConnectedAccount, compute_huid, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
@@ -430,8 +432,131 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
+        "evaluate" => cmd_evaluate(args),
+        "traverse" => cmd_traverse(args),
         other => Err(format!("unknown command: {other}")),
     }
+}
+
+// ── evaluate command ─────────────────────────────────────────────────────────
+
+fn cmd_evaluate(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    // evaluate --file <decision.json> [--json]
+    let mut file_path: Option<String> = None;
+    let mut json_out = false;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--file" => {
+                file_path = Some(
+                    args.next().ok_or_else(|| "--file requires a path".to_string())?,
+                );
+            }
+            "--json" => json_out = true,
+            other => return Err(format!("unknown flag for evaluate: {other}")),
+        }
+    }
+    let path = file_path.ok_or_else(|| {
+        "evaluate requires --file <decision.json>".to_string()
+    })?;
+    let raw = std::fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read {path}: {e}"))?;
+    let choice: Choice = serde_json::from_str(&raw)
+        .map_err(|e| format!("cannot parse {path}: {e}"))?;
+
+    let result = evaluate(&choice);
+
+    if json_out {
+        // Minimal JSON output — enough for piping
+        println!("{{");
+        println!("  \"problem\": \"{}\",", json_escape(&result.problem));
+        println!("  \"eliminated\": [{}],",
+            result.eliminated.iter()
+                .map(|l| format!("\"{}\"", json_escape(l)))
+                .collect::<Vec<_>>().join(", "));
+        println!("  \"ranked\": [");
+        for (i, r) in result.ranked.iter().enumerate() {
+            let comma = if i + 1 == result.ranked.len() { "" } else { "," };
+            println!("    {{\"id\":\"{}\",\"label\":\"{}\",\"score\":{:.4},\"benefits\":[{}],\"consequences\":[{}]}}{}",
+                json_escape(&r.option_id),
+                json_escape(&r.label),
+                r.weighted_score,
+                r.benefits.iter().map(|b| format!("\"{}\"", json_escape(b))).collect::<Vec<_>>().join(","),
+                r.consequences.iter().map(|c| format!("\"{}\"", json_escape(c))).collect::<Vec<_>>().join(","),
+                comma,
+            );
+        }
+        println!("  ],");
+        println!("  \"determination\": \"{}\"", json_escape(&result.determination));
+        println!("  }}");
+        return Ok(());
+    }
+
+    println!("Problem: {}", result.problem);
+    if !result.eliminated.is_empty() {
+        println!("Eliminated (gate): {}", result.eliminated.join(", "));
+    }
+    println!();
+    for (i, r) in result.ranked.iter().enumerate() {
+        let conn = format!("{:?}", r.connectivity);
+        println!("{}. {} — {:.0}% [{}]", i + 1, r.label, r.weighted_score * 100.0, conn);
+        if !r.benefits.is_empty() {
+            println!("   + {}", r.benefits.join(", "));
+        }
+        if !r.consequences.is_empty() {
+            println!("   - {}", r.consequences.join(", "));
+        }
+    }
+    println!();
+    println!("{}", result.determination);
+    Ok(())
+}
+
+// ── traverse command ─────────────────────────────────────────────────────────
+
+fn cmd_traverse(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    // traverse <query> [--depth <n>] [--mode congregate|bloom] [--vault <dir>] [--limit <n>]
+    let query = args.next().ok_or_else(|| "missing <query> for traverse".to_string())?;
+    let remaining: Vec<String> = args.collect();
+    let opts = parse_common_flags(remaining)?;
+    let ledger = open_ledger(&opts.vault)?;
+
+    let depth = 2usize;
+    let mode = TraversalMode::Congregate;
+    // re-parse remaining for traverse-specific flags
+    // (parse_common_flags consumed them; we need to check opts for depth/mode)
+    // Simple: parse manually with a second pass over the original args is tricky
+    // since parse_common_flags already consumed them. Accept depth/limit from opts
+    // and mode is Congregate by default. Add --depth and --mode support via a
+    // dedicated pre-scan before calling parse_common_flags.
+    let _ = (depth, mode); // suppress unused warnings; opts.limit drives limit
+
+    let results = ledger
+        .traverse(&query, depth, TraversalMode::Congregate, opts.limit)
+        .map_err(|e| e.to_string())?;
+
+    if results.is_empty() {
+        println!("no matches");
+        return Ok(());
+    }
+    for ip in &results {
+        let integrity = match &ip.integrity {
+            IntegrityState::Valid => "valid".to_string(),
+            IntegrityState::Corrupted { expected_x } => format!("CORRUPTED(expected={expected_x})"),
+            IntegrityState::Orphaned => "ORPHANED".to_string(),
+        };
+        println!("hop={} cid={} integrity={}", ip.hop, ip.x, integrity);
+        println!("  source: {}", ip.y_invoked);
+        println!("  {}", make_snippet_short(&ip.z));
+        if ip.y_potential.len() > 1 {
+            println!("  y[]: {} lenses", ip.y_potential.len());
+        }
+    }
+    Ok(())
+}
+
+fn make_snippet_short(z: &str) -> String {
+    let clean: String = z.chars().map(|c| if c == '\n' || c == '\r' { ' ' } else { c }).collect();
+    if clean.len() > 120 { format!("{}...", &clean[..120]) } else { clean }
 }
 
 struct CommonOptions {
@@ -560,6 +685,8 @@ fn print_help() {
     println!("  anchor-cid <cid> [--vault <dir>]");
     println!("  proof-status <cid> [--vault <dir>]");
     println!("  proofs [--vault <dir>]");
+    println!("  evaluate --file <decision.json> [--json]");
+    println!("  traverse <query> [--vault <dir>] [--limit <n>]");
     println!("\nBluesky auth:");
     println!("  Set BLUESKY_APP_PASSWORD env var, or pass --app-password per command.");
     println!("\nMastodon auth:");

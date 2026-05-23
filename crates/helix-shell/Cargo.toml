@@ -10,11 +10,13 @@ repository.workspace = true
 
 [dependencies]
 helix-core = { path = "../helix-core" }
+helix-eval = { path = "../helix-eval" }
 helix-identity = { path = "../helix-identity" }
 helix-ledger = { path = "../helix-ledger" }
 helix-publish = { path = "../helix-publish" }
 helix-ingest = { path = "../helix-ingest" }
 helix-provenance = { path = "../helix-provenance" }
+serde_json = "1"
 
 [lints]
 workspace = true

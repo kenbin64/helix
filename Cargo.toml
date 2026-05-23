@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/helix-core",
+    "crates/helix-eval",
     "crates/helix-identity",
     "crates/helix-ledger",
     "crates/helix-publish",

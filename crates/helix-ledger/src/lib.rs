@@ -1,19 +1,36 @@
 //! # helix-ledger
 //!
-//! Local-first append-only ledger for testable v0.1 local search flows.
-//! This implementation uses a line-oriented on-disk store so HELIX can be
-//! exercised end-to-end on a single machine before the SQLite/SQLCipher/FTS5
-//! backend is wired in.
+//! Local-first append-only ledger backed by **SQLite + FTS5** for full-text
+//! search.  One `helix.db` file per vault; schema is created (or verified) on
+//! every open.
+//!
+//! ### SQLCipher note
+//! File-level encryption is supported via this crate's `sqlcipher` feature
+//! flag (see `Cargo.toml`).  Enabling it requires **Strawberry Perl**
+//! (<https://strawberryperl.com>) and **NASM** (<https://nasm.us>) to be
+//! present on the build host; without them the crate compiles with plain
+//! SQLite and the `PRAGMA key` step is omitted.  All public API and test
+//! behaviour is identical in both modes; upgrading later is a one-line Cargo
+//! feature change plus a database re-key.
+//!
+//! ### Legacy migration
+//! Vaults that still contain `entries.log` / `connections.json` from the
+//! previous text-file backend are automatically migrated into SQLite on first
+//! open; the old files are renamed to `*.bak`.
 
 #![doc(html_root_url = "https://docs.rs/helix-ledger/0.1.0")]
 
 use std::collections::HashMap;
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
+use std::fmt;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
+
+use helix_core::{IntegrityState, InvokedPointer, Pointer, TraversalMode};
 
 const SKIP_DIRS: &[&str] = &[
 	".git",
@@ -29,14 +46,16 @@ const SKIP_DIRS: &[&str] = &[
 ];
 
 const SKIP_FILE_EXTS: &[&str] = &[
-	"exe", "dll", "so", "dylib", "a", "lib", "class", "jar", "zip", "7z", "rar", "gz", "bz2", "xz",
-	"png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "mp3", "wav", "flac", "m4a", "mp4", "mov",
-	"avi", "mkv", "pdf", "woff", "woff2", "ttf", "otf",
+	"exe", "dll", "so", "dylib", "a", "lib", "class", "jar", "zip", "7z", "rar", "gz", "bz2",
+	"xz", "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "mp3", "wav", "flac", "m4a", "mp4",
+	"mov", "avi", "mkv", "pdf", "woff", "woff2", "ttf", "otf",
 ];
+
+// ── Public types ──────────────────────────────────────────────────────────────
 
 /// Persisted connection record for one platform account.
 ///
-/// Stored in `connections.json` in the vault directory.  Keyed by
+/// Stored as a JSON blob in the `connections` table, keyed by
 /// `platform:handle`.  Upserted on each successful authentication.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConnectionRecord {
@@ -78,27 +97,36 @@ pub struct SearchHit {
 	pub source: String,
 	/// Snippet extracted from matching text.
 	pub snippet: String,
-	/// Number of match occurrences.
+	/// Number of exact (case-insensitive) substring match occurrences.
 	pub matches: usize,
 }
 
-/// Local test ledger backed by an append-only text file.
-#[derive(Debug, Clone)]
+// ── LocalLedger ───────────────────────────────────────────────────────────────
+
+/// Local ledger backed by a SQLite + FTS5 database (`helix.db`).
+///
+/// Construct with [`LocalLedger::open`] or [`LocalLedger::open_with_salt`].
+/// `rusqlite::Connection` is not `Clone`, so neither is `LocalLedger`.
 pub struct LocalLedger {
 	root: PathBuf,
-	entries_file: PathBuf,
+	conn: Connection,
 	/// Per-vault salt used when computing salted blake3 CIDs (§3.2).
-	///
-	/// Defaults to all-zeros for the unsalted (test/backwards-compat) path.
-	/// Use [`LocalLedger::open_with_salt`] to supply the vault's real salt.
 	cid_salt: [u8; 32],
+}
+
+impl fmt::Debug for LocalLedger {
+	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+		f.debug_struct("LocalLedger")
+			.field("root", &self.root)
+			.finish_non_exhaustive()
+	}
 }
 
 impl LocalLedger {
 	/// Open or create a local ledger rooted at `root`.
 	///
-	/// CIDs are computed without a salt (all-zero salt). Suitable for the test
-	/// suite and for commands that do not load a vault identity. For
+	/// CIDs are computed without a salt (all-zero salt).  Suitable for the
+	/// test suite and for commands that do not load a vault identity.  For
 	/// production use, prefer [`LocalLedger::open_with_salt`].
 	pub fn open(root: impl Into<PathBuf>) -> io::Result<Self> {
 		Self::open_with_salt(root, [0u8; 32])
@@ -109,14 +137,72 @@ impl LocalLedger {
 	///
 	/// Pass `identity.cid_salt()` here so that ledger entries are
 	/// vault-private (§3.2 of ARCHITECTURE.md).
+	///
+	/// On first open of a legacy vault, `entries.log` and `connections.json`
+	/// are migrated into SQLite and renamed to `*.bak`.
 	pub fn open_with_salt(root: impl Into<PathBuf>, cid_salt: [u8; 32]) -> io::Result<Self> {
 		let root = root.into();
 		fs::create_dir_all(&root)?;
-		let entries_file = root.join("entries.log");
-		if !entries_file.exists() {
-			File::create(&entries_file)?;
+
+		let db_path = root.join("helix.db");
+		let conn = Connection::open(&db_path).map_err(db_err)?;
+
+		// ── SQLCipher key (no-op without the `sqlcipher` feature) ───────────
+		// Activate with: cargo build --features sqlcipher
+		// Requires Strawberry Perl + NASM on the build host.
+		#[cfg(feature = "sqlcipher")]
+		{
+			let key_hex: String = cid_salt.iter().map(|b| format!("{b:02x}")).collect();
+			conn.execute_batch(&format!("PRAGMA key = \"x'{key_hex}'\";"))
+				.map_err(db_err)?;
 		}
-		Ok(Self { root, entries_file, cid_salt })
+
+		conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
+			.map_err(db_err)?;
+
+		create_schema(&conn)?;
+
+		let ledger = Self { root, conn, cid_salt };
+
+		// ── Legacy migration: entries.log ────────────────────────────────────
+		{
+			let log_path = ledger.root.join("entries.log");
+			if log_path.exists() {
+				let data = fs::read_to_string(&log_path)?;
+				for line in data.lines() {
+					if line.trim().is_empty() {
+						continue;
+					}
+					if let Some(e) = parse_legacy_line(line) {
+						ledger.conn.execute(
+							"INSERT OR IGNORE INTO content (x, z) VALUES (?1, ?2)",
+							params![&e.cid, &e.text],
+						).map_err(db_err)?;
+						ledger.conn.execute(
+							"INSERT INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+							params![e.timestamp_ms as i64, &e.source, &e.cid],
+						).map_err(db_err)?;
+					}
+				}
+				fs::rename(&log_path, ledger.root.join("entries.log.bak"))?;
+			}
+		}
+
+		// ── Legacy migration: connections.json ───────────────────────────────
+		{
+			let json_path = ledger.root.join("connections.json");
+			if json_path.exists() {
+				let data = fs::read_to_string(&json_path)?;
+				let map: HashMap<String, ConnectionRecord> =
+					serde_json::from_str(&data).unwrap_or_default();
+				for rec in map.values() {
+					ledger.save_connection(rec)?;
+				}
+				fs::rename(&json_path, ledger.root.join("connections.json.bak"))?;
+			}
+		}
+
+		Ok(ledger)
 	}
 
 	/// Return root directory used by this ledger.
@@ -134,24 +220,29 @@ impl LocalLedger {
 		&self.cid_salt
 	}
 
-	/// Ingest raw text from a source label and append it to the ledger.
+	/// Ingest raw text from a source label into the manifold.
+	///
+	/// Two-phase write: `z` is stored once in `content` (deduplicated by `x`);
+	/// the `(y → x)` pointer is appended to `points`.  Ingesting the same text
+	/// from a hundred different sources creates one content row and one pointer
+	/// row per source — no duplication of `z`.
 	pub fn ingest_text(&self, source: impl Into<String>, text: impl Into<String>) -> io::Result<LedgerEntry> {
-		let source = source.into();
-		let text = text.into();
+		let source       = source.into();
+		let text         = text.into();
 		let timestamp_ms = now_ms();
-		// Salted CID: blake3(cid_salt || text_bytes) — §3.2 of ARCHITECTURE.md.
-		let mut hasher = blake3::Hasher::new();
+		let mut hasher   = blake3::Hasher::new();
 		hasher.update(&self.cid_salt);
 		hasher.update(text.as_bytes());
 		let cid = hasher.finalize().to_hex().to_string();
-		let entry = LedgerEntry {
-			timestamp_ms,
-			cid,
-			source,
-			text,
-		};
-		self.append_entry(&entry)?;
-		Ok(entry)
+		self.conn.execute(
+			"INSERT OR IGNORE INTO content (x, z) VALUES (?1, ?2)",
+			params![&cid, &text],
+		).map_err(db_err)?;
+		self.conn.execute(
+			"INSERT INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+			params![timestamp_ms as i64, &source, &cid],
+		).map_err(db_err)?;
+		Ok(LedgerEntry { timestamp_ms, cid, source, text })
 	}
 
 	/// Ingest a single file into the ledger as text.
@@ -210,100 +301,340 @@ impl LocalLedger {
 		Ok(entries)
 	}
 
-	/// Return all currently stored entries.
+	/// Return all currently stored entries, ordered by insertion sequence.
+	///
+	/// Joins `points` (pointer surface) with `content` (deduplicated z store)
+	/// to reconstruct each [`LedgerEntry`].
 	pub fn all_entries(&self) -> io::Result<Vec<LedgerEntry>> {
-		let file = File::open(&self.entries_file)?;
-		let reader = BufReader::new(file);
-		let mut out = Vec::new();
-		for line in reader.lines() {
-			let line = line?;
-			if line.trim().is_empty() {
-				continue;
-			}
-			if let Some(entry) = parse_line(&line) {
-				out.push(entry);
-			}
-		}
-		Ok(out)
+		let mut stmt = self.conn.prepare(
+			"SELECT p.timestamp_ms, c.x, p.y, c.z \
+			 FROM points p JOIN content c ON c.x = p.x \
+			 ORDER BY p.id",
+		).map_err(db_err)?;
+		let entries = stmt
+			.query_map([], |row| Ok(LedgerEntry {
+				timestamp_ms: row.get::<_, i64>(0)? as u128,
+				cid:          row.get(1)?,
+				source:       row.get(2)?,
+				text:         row.get(3)?,
+			}))
+			.map_err(db_err)?
+			.collect::<Result<Vec<_>, _>>()
+			.map_err(db_err)?;
+		Ok(entries)
 	}
 
-	/// Search ingested text with case-insensitive substring matching.
+	/// Search ingested text using FTS5, ranked by occurrence count.
+	///
+	/// FTS5 searches `z` (the observable) in `content_fts`.  Results are joined
+	/// with `points` to produce one [`SearchHit`] per (content × source) pair —
+	/// the same content referenced by multiple sources yields one hit per source.
 	pub fn search(&self, query: &str, limit: usize) -> io::Result<Vec<SearchHit>> {
 		let query_lc = query.to_lowercase();
-		let mut hits = Vec::new();
 		if query_lc.is_empty() {
-			return Ok(hits);
+			return Ok(Vec::new());
 		}
-
-		for entry in self.all_entries()? {
-			let text_lc = entry.text.to_lowercase();
-			let source_lc = entry.source.to_lowercase();
-		let text_matches = text_lc.match_indices(&query_lc).count();
-			let source_matches = source_lc.match_indices(&query_lc).count();
-			let matches = text_matches + source_matches;
-			if matches == 0 {
-				continue;
-			}
+		let fts_query = format!("\"{}\"", query.replace('"', ""));
+		let mut stmt = self.conn.prepare(
+			"SELECT c.x, p.y, c.z \
+			 FROM content_fts \
+			 JOIN content c ON c.rowid = content_fts.rowid \
+			 JOIN points  p ON p.x     = c.x \
+			 WHERE content_fts MATCH ?1 \
+			 LIMIT ?2",
+		).map_err(db_err)?;
+		let rows = stmt.query_map(params![fts_query, limit as i64], |row| {
+			Ok((
+				row.get::<_, String>(0)?,
+				row.get::<_, String>(1)?,
+				row.get::<_, String>(2)?,
+			))
+		}).map_err(db_err)?;
+		let mut hits = Vec::new();
+		for row in rows {
+			let (cid, source, text) = row.map_err(db_err)?;
+			let text_lc   = text.to_lowercase();
+			let source_lc = source.to_lowercase();
+			let text_matches   = text_lc.match_indices(query_lc.as_str()).count();
+			let source_matches = source_lc.match_indices(query_lc.as_str()).count();
+			let matches        = (text_matches + source_matches).max(1);
 			let snippet = if text_matches > 0 {
-				make_snippet(&entry.text, &query_lc)
+				make_snippet(&text, &query_lc)
 			} else {
-				format!("source={} (matched source path/uri)", entry.source)
+				format!("source={source} (matched source path/uri)")
 			};
-			hits.push(SearchHit {
-				cid: entry.cid,
-				source: entry.source,
-				snippet,
-				matches,
-			});
+			hits.push(SearchHit { cid, source, snippet, matches });
 		}
-
 		hits.sort_by(|a, b| b.matches.cmp(&a.matches));
-		if hits.len() > limit {
-			hits.truncate(limit);
-		}
 		Ok(hits)
 	}
 
-	/// Upsert a connection record into `connections.json` in the vault.
+	/// Upsert a connection record into the `lenses` table.
+	///
+	/// Lens key is `"platform:handle"` (the y-axis address).  The z observable
+	/// is the JSON-serialised [`ConnectionRecord`].
 	pub fn save_connection(&self, rec: &ConnectionRecord) -> io::Result<()> {
-		let path = self.root.join("connections.json");
-		let mut map: HashMap<String, ConnectionRecord> = if path.exists() {
-			let data = fs::read_to_string(&path)?;
-			serde_json::from_str(&data).unwrap_or_default()
-		} else {
-			HashMap::new()
-		};
-		let key = format!("{}:{}", rec.platform, rec.handle);
-		map.insert(key, rec.clone());
-		let data = serde_json::to_string_pretty(&map)
+		let y = format!("{}:{}", rec.platform, rec.handle);
+		let z = serde_json::to_string(rec)
 			.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-		fs::write(path, data)
+		self.conn.execute(
+			"INSERT INTO lenses (y, z) VALUES (?1, ?2) \
+			 ON CONFLICT(y) DO UPDATE SET z = excluded.z",
+			params![y, z],
+		).map_err(db_err)?;
+		Ok(())
 	}
 
-	/// Retrieve a stored connection record, if one exists.
+	/// Retrieve a stored connection record by platform + handle, if present.
 	pub fn get_connection(&self, platform: &str, handle: &str) -> io::Result<Option<ConnectionRecord>> {
-		let path = self.root.join("connections.json");
-		if !path.exists() {
-			return Ok(None);
+		let y = format!("{platform}:{handle}");
+		match self.conn.query_row(
+			"SELECT z FROM lenses WHERE y = ?1",
+			params![y],
+			|row| row.get::<_, String>(0),
+		) {
+			Ok(z) => Ok(Some(
+				serde_json::from_str(&z)
+					.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
+			)),
+			Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+			Err(e) => Err(db_err(e)),
 		}
-		let data = fs::read_to_string(&path)?;
-		let map: HashMap<String, ConnectionRecord> =
-			serde_json::from_str(&data).unwrap_or_default();
-		let key = format!("{}:{}", platform, handle);
-		Ok(map.get(&key).cloned())
 	}
 
-	fn append_entry(&self, entry: &LedgerEntry) -> io::Result<()> {
-		let mut file = OpenOptions::new().append(true).open(&self.entries_file)?;
-		writeln!(
-			file,
-			"{}\t{}\t{}\t{}",
-			entry.timestamp_ms,
-			escape(&entry.cid),
-			escape(&entry.source),
-			escape(&entry.text)
-		)
+	/// Walk the manifold graph from an FTS5 activation seed.
+	///
+	/// Returns [`InvokedPointer`] objects — each pointer is fully self-aware
+	/// during traversal: it carries its content `z`, its invoking `y[i]`,
+	/// all sibling lenses `y[]`, a hop count, and a self-diagnosed integrity
+	/// state.
+	///
+	/// # Modes
+	/// - [`TraversalMode::Congregate`]: `z = x · y[]` — follow shared lenses
+	///   inward.  Shared lenses activate neighbouring content nodes.
+	/// - [`TraversalMode::Bloom`]: `z = x / y[]` — fan out through the
+	///   y-namespace.  Seeds expand into all content within the same y-domain.
+	pub fn traverse(
+		&self,
+		query: &str,
+		depth: usize,
+		mode: TraversalMode,
+		limit: usize,
+	) -> io::Result<Vec<InvokedPointer>> {
+		if query.is_empty() {
+			return Ok(Vec::new());
+		}
+		let fts_query = format!("\"{}\"", query.replace('"', ""));
+
+		// Step 1: FTS5 seed — activated content nodes at hop 0
+		let mut stmt = self.conn.prepare(
+			"SELECT c.x, c.z \
+			 FROM content_fts f \
+			 JOIN content c ON c.rowid = f.rowid \
+			 WHERE f MATCH ?1 \
+			 LIMIT ?2",
+		).map_err(db_err)?;
+		let seeds: Vec<(String, String)> = stmt
+			.query_map(params![fts_query, limit as i64], |row| {
+				Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+			})
+			.map_err(db_err)?
+			.collect::<Result<_, _>>()
+			.map_err(db_err)?;
+
+		if seeds.is_empty() {
+			return Ok(Vec::new());
+		}
+
+		// activated: (x, z, hop)
+		let mut activated: Vec<(String, String, usize)> =
+			seeds.iter().map(|(x, z)| (x.clone(), z.clone(), 0)).collect();
+
+		match mode {
+			TraversalMode::Congregate => {
+				for hop in 1..=depth {
+					let prev_x: Vec<String> = activated
+						.iter()
+						.filter(|(_, _, h)| *h == hop - 1)
+						.map(|(x, _, _)| x.clone())
+						.collect();
+
+					'cong: for x_val in &prev_x {
+						let mut nbr = self.conn.prepare(
+							"SELECT DISTINCT p2.x, c.z \
+							 FROM points p1 \
+							 JOIN points p2 ON p2.y = p1.y AND p2.x != ?1 \
+							 JOIN content c ON c.x = p2.x \
+							 WHERE p1.x = ?1",
+						).map_err(db_err)?;
+						let neighbors: Vec<(String, String)> = nbr
+							.query_map(params![x_val], |row| {
+								Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+							})
+							.map_err(db_err)?
+							.collect::<Result<_, _>>()
+							.map_err(db_err)?;
+						for (nx, nz) in neighbors {
+							if !activated.iter().any(|(ax, _, _)| *ax == nx) {
+								activated.push((nx, nz, hop));
+							}
+							if activated.len() >= limit {
+								break 'cong;
+							}
+						}
+					}
+				}
+			}
+			TraversalMode::Bloom => {
+				'bloom: for (seed_x, _, _) in activated.clone() {
+					let mut y_stmt = self.conn.prepare(
+						"SELECT DISTINCT y FROM points WHERE x = ?1",
+					).map_err(db_err)?;
+					let y_vals: Vec<String> = y_stmt
+						.query_map(params![seed_x], |row| row.get::<_, String>(0))
+						.map_err(db_err)?
+						.collect::<Result<_, _>>()
+						.map_err(db_err)?;
+
+					for y_val in &y_vals {
+						let prefix = y_namespace_prefix(y_val);
+						let mut bloom_stmt = self.conn.prepare(
+							"SELECT DISTINCT p.x, c.z \
+							 FROM points p \
+							 JOIN content c ON c.x = p.x \
+							 WHERE p.y LIKE ?1",
+						).map_err(db_err)?;
+						let bloomed: Vec<(String, String)> = bloom_stmt
+							.query_map(params![format!("{prefix}%")], |row| {
+								Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+							})
+							.map_err(db_err)?
+							.collect::<Result<_, _>>()
+							.map_err(db_err)?;
+						for (bx, bz) in bloomed {
+							if !activated.iter().any(|(ax, _, _)| *ax == bx) {
+								activated.push((bx, bz, 1));
+							}
+							if activated.len() >= limit {
+								break 'bloom;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// Step 3: build InvokedPointer for each activated (x, z, hop)
+		let mut result = Vec::new();
+		for (x, z, hop) in activated.iter().take(limit) {
+			// Invoking y: most recent pointer to x
+			let y_invoked = self
+				.conn
+				.query_row(
+					"SELECT y FROM points WHERE x = ?1 ORDER BY timestamp_ms DESC LIMIT 1",
+					params![x],
+					|row| row.get::<_, String>(0),
+				)
+				.unwrap_or_else(|_| x.clone());
+
+			// Full y[]: all dormant pointers for this x
+			let mut pot_stmt = self.conn.prepare(
+				"SELECT y, x FROM points WHERE x = ?1",
+			).map_err(db_err)?;
+			let y_potential: Vec<Pointer> = pot_stmt
+				.query_map(params![x], |row| {
+					Ok(Pointer::new(
+						row.get::<_, String>(0)?,
+						row.get::<_, String>(1)?,
+					))
+				})
+				.map_err(db_err)?
+				.collect::<Result<_, _>>()
+				.map_err(db_err)?;
+
+			// Self-healing integrity: blake3(salt || z) should equal x
+			let integrity = {
+				let mut hasher = blake3::Hasher::new();
+				hasher.update(&self.cid_salt);
+				hasher.update(z.as_bytes());
+				let actual = hasher.finalize().to_hex().to_string();
+				if actual == *x {
+					IntegrityState::Valid
+				} else {
+					IntegrityState::Corrupted { expected_x: actual }
+				}
+			};
+
+			result.push(InvokedPointer {
+				y_invoked,
+				x: x.clone(),
+				z: z.clone(),
+				y_potential,
+				hop: *hop,
+				integrity,
+			});
+		}
+
+		result.sort_by_key(|ip| ip.hop);
+		Ok(result)
 	}
+}
+
+/// Extract the y-namespace prefix used for Bloom expansion.
+///
+/// - `"scheme://authority/path/file"` → `"scheme://authority/path/"`
+/// - `"scheme:local-value"` → `"scheme:"`
+fn y_namespace_prefix(y: &str) -> String {
+	let scheme_end = y.find("://").map(|i| i + 3).unwrap_or(0);
+	let path = &y[scheme_end..];
+	if let Some(slash_pos) = path.rfind('/') {
+		format!("{}/", &y[..scheme_end + slash_pos])
+	} else if let Some(colon_pos) = y.find(':') {
+		y[..=colon_pos].to_string()
+	} else {
+		y.to_string()
+	}
+}
+
+fn create_schema(conn: &Connection) -> io::Result<()> {
+	conn.execute_batch(
+		// Content surface: x → z  (deduplicated, content-addressable).
+		// z is stored exactly once per unique CID (x).  Identical text from any
+		// number of sources occupies a single row here — no duplication.
+		"CREATE TABLE IF NOT EXISTS content (
+		    x  TEXT PRIMARY KEY,
+		    z  TEXT NOT NULL
+		 );
+		 CREATE VIRTUAL TABLE IF NOT EXISTS content_fts USING fts5(
+		     z, content=content, content_rowid=rowid
+		 );
+		 CREATE TRIGGER IF NOT EXISTS content_ai AFTER INSERT ON content BEGIN
+		     INSERT INTO content_fts(rowid, z) VALUES (new.rowid, new.z);
+		 END;
+		 CREATE TRIGGER IF NOT EXISTS content_au AFTER UPDATE ON content BEGIN
+		     INSERT INTO content_fts(content_fts, rowid, z) VALUES ('delete', old.rowid, old.z);
+		     INSERT INTO content_fts(rowid, z) VALUES (new.rowid, new.z);
+		 END;
+		 CREATE TRIGGER IF NOT EXISTS content_ad AFTER DELETE ON content BEGIN
+		     INSERT INTO content_fts(content_fts, rowid, z) VALUES ('delete', old.rowid, old.z);
+		 END;
+		 -- Pointer surface: (y → x) — a million lenses can point to one content row.
+		 CREATE TABLE IF NOT EXISTS points (
+		     id           INTEGER PRIMARY KEY,
+		     timestamp_ms INTEGER NOT NULL,
+		     y            TEXT    NOT NULL,
+		     x            TEXT    NOT NULL
+		 );
+		 -- Mutable lens table: platform credentials and connection state.
+		 CREATE TABLE IF NOT EXISTS lenses (
+		     y  TEXT PRIMARY KEY,
+		     z  TEXT NOT NULL
+		 );"
+	).map_err(db_err)
+}
+
+fn db_err(e: rusqlite::Error) -> io::Error {
+	io::Error::new(io::ErrorKind::Other, e.to_string())
 }
 
 fn now_ms() -> u128 {
@@ -313,15 +644,17 @@ fn now_ms() -> u128 {
 		.as_millis()
 }
 
-fn escape(input: &str) -> String {
-	input
-		.replace('\\', "\\\\")
-		.replace('\t', "\\t")
-		.replace('\n', "\\n")
-		.replace('\r', "\\r")
+/// Parse one line from a legacy `entries.log` (tab-separated, backslash-escaped).
+fn parse_legacy_line(line: &str) -> Option<LedgerEntry> {
+	let mut parts = line.splitn(4, '\t');
+	let ts     = parts.next()?.parse::<u128>().ok()?;
+	let cid    = legacy_unescape(parts.next()?);
+	let source = legacy_unescape(parts.next()?);
+	let text   = legacy_unescape(parts.next()?);
+	Some(LedgerEntry { timestamp_ms: ts, cid, source, text })
 }
 
-fn unescape(input: &str) -> String {
+fn legacy_unescape(input: &str) -> String {
 	let mut out = String::new();
 	let mut chars = input.chars();
 	while let Some(c) = chars.next() {
@@ -330,32 +663,15 @@ fn unescape(input: &str) -> String {
 			continue;
 		}
 		match chars.next() {
-			Some('t') => out.push('\t'),
-			Some('n') => out.push('\n'),
-			Some('r') => out.push('\r'),
+			Some('t')  => out.push('\t'),
+			Some('n')  => out.push('\n'),
+			Some('r')  => out.push('\r'),
 			Some('\\') => out.push('\\'),
-			Some(other) => {
-				out.push('\\');
-				out.push(other);
-			}
+			Some(other) => { out.push('\\'); out.push(other); }
 			None => out.push('\\'),
 		}
 	}
 	out
-}
-
-fn parse_line(line: &str) -> Option<LedgerEntry> {
-	let mut parts = line.splitn(4, '\t');
-	let ts = parts.next()?.parse::<u128>().ok()?;
-	let cid = unescape(parts.next()?);
-	let source = unescape(parts.next()?);
-	let text = unescape(parts.next()?);
-	Some(LedgerEntry {
-		timestamp_ms: ts,
-		cid,
-		source,
-		text,
-	})
 }
 
 fn should_skip_dir_path(path: &Path) -> bool {
@@ -544,6 +860,57 @@ mod tests {
 			.get_connection("bluesky", "nobody.example")
 			.expect("get");
 		assert!(result.is_none());
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn legacy_entries_log_migrated_on_open() {
+		let root = temp_dir("legacy_entries");
+		fs::create_dir_all(&root).unwrap();
+		let ts: u128 = 1_700_000_000_000;
+		let cid = "aaabbbccc";
+		let source = "file://legacy.txt";
+		let text = "hello from the old world";
+		fs::write(
+			root.join("entries.log"),
+			format!("{ts}\t{cid}\t{source}\t{text}\n"),
+		).unwrap();
+		let ledger = LocalLedger::open(&root).expect("open after legacy");
+		assert!(root.join("entries.log.bak").exists(), "legacy file not renamed");
+		assert!(!root.join("entries.log").exists(), "legacy file still present");
+		let hits = ledger.search("old world", 5).expect("search");
+		assert_eq!(hits.len(), 1);
+		assert_eq!(hits[0].source, source);
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn legacy_connections_json_migrated_on_open() {
+		let root = temp_dir("legacy_conns");
+		fs::create_dir_all(&root).unwrap();
+		let rec = ConnectionRecord {
+			platform: "bluesky".to_string(),
+			handle: "legacy.example".to_string(),
+			did: "did:plc:legacy".to_string(),
+			access_jwt: "jwt-legacy".to_string(),
+			refresh_jwt: None,
+			expires_at_ms: 9_999_999,
+			updated_at_ms: 1_000_000,
+		};
+		let mut map = std::collections::HashMap::new();
+		map.insert("bluesky:legacy.example".to_string(), rec.clone());
+		fs::write(
+			root.join("connections.json"),
+			serde_json::to_string(&map).unwrap(),
+		).unwrap();
+		let ledger = LocalLedger::open(&root).expect("open after legacy conns");
+		assert!(root.join("connections.json.bak").exists(), "legacy file not renamed");
+		assert!(!root.join("connections.json").exists(), "legacy file still present");
+		let retrieved = ledger
+			.get_connection("bluesky", "legacy.example")
+			.expect("get")
+			.expect("should be present");
+		assert_eq!(retrieved, rec);
 		let _ = fs::remove_dir_all(root);
 	}
 }

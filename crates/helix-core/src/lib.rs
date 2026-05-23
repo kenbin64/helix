@@ -411,6 +411,147 @@ pub fn evaluate_circuit_topology(
     }
 }
 
+// ── Symbolic manifold types ───────────────────────────────────────────────────
+//
+// The numeric types above (`Coord`, `Observation`, …) model the manifold as
+// a field of f64 values.  The symbolic types below model it as a content-
+// addressable pointer graph — the layer that helix-ledger and helix-eval
+// operate on.  Both layers obey the same z = x·y geometry; the units differ.
+
+/// Connectivity of one axis in the 1-0-1 bridge doctrine.
+///
+/// Maps directly to `AxisConnectivity` semantics:
+/// - `Full` = full multiplicative contact (first or last **1** in 1-0-1)
+/// - `SingleLine` = bridge — single line of contact, additive only (**bridge 1**)
+/// - `None` = void — the saddle point, z = 0, nothing passes (**0**)
+///
+/// This alias exists so crates that only care about symbolic scoring do not
+/// need to import the full circuit-topology vocabulary.
+pub type Connectivity = AxisConnectivity;
+
+/// A symbolic point on the manifold: `observe(x, y) → z`.
+///
+/// - `x` — identity axis: content address (blake3 CID hex)
+/// - `y` — lens axis: source URI, platform handle, or relationship label
+/// - `z` — observable: the text or data seen through lens `y` at identity `x`
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Point {
+    /// Identity axis — content address (blake3 CID hex).
+    pub x: String,
+    /// Lens axis — source URI, platform handle, or relationship label.
+    pub y: String,
+    /// Observable — the text or data at `(x, y)`.
+    pub z: String,
+}
+
+impl Point {
+    /// Construct a symbolic manifold point.
+    #[must_use]
+    pub fn new(x: impl Into<String>, y: impl Into<String>, z: impl Into<String>) -> Self {
+        Self { x: x.into(), y: y.into(), z: z.into() }
+    }
+}
+
+/// A symbolic lens: the y-axis address.
+///
+/// One lens can be aimed at many `x` values; one `x` can be observed through
+/// many lenses.  That many-to-one relationship is the pointer surface —
+/// `points` in the ledger schema.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Lens {
+    /// The y-axis value that this lens addresses.
+    pub y: String,
+}
+
+impl Lens {
+    /// Construct a lens for the given y-axis address.
+    #[must_use]
+    pub fn new(y: impl Into<String>) -> Self {
+        Self { y: y.into() }
+    }
+}
+
+// ── Traversal types ───────────────────────────────────────────────────────────
+
+/// Direction of a manifold traversal — the two fundamental operators.
+///
+/// Both directions are lazy: nothing exists until a specific `y[i]` is invoked.
+///
+/// - [`Congregate`](TraversalMode::Congregate): `z = x · y[]` — inward assembly.
+///   Many lenses converge on a seed; shared lenses activate neighbouring nodes.
+/// - [`Bloom`](TraversalMode::Bloom): `z = x / y[]` — outward decomposition.
+///   One identity fans out through its y-namespace; constituent parts materialise
+///   only at invocation, then cease.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TraversalMode {
+    /// `z = x · y[]` — assemble: follow shared lenses inward.
+    Congregate,
+    /// `z = x / y[]` — decompose: fan out through the y-namespace.
+    Bloom,
+}
+
+/// Self-healing integrity state of an [`InvokedPointer`].
+///
+/// Computed at invocation: `blake3(salt ‖ z) == x` → `Valid`.
+/// If the hash does not match, the pointer self-diagnoses `Corrupted`.
+/// If `x` has no content row at all, it self-diagnoses `Orphaned`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IntegrityState {
+    /// Content hash matches identity — intact.
+    Valid,
+    /// `blake3(salt ‖ z) ≠ x` — content does not match its CID.
+    Corrupted {
+        /// The CID that `blake3(salt ‖ z)` actually produces.
+        expected_x: String,
+    },
+    /// `x` is referenced by a pointer but has no content row — orphaned.
+    Orphaned,
+}
+
+/// A dormant pointer — the y-axis address plus the x-axis identity it names.
+///
+/// No `z` is carried.  Everything is potential until a specific `y[i]` is
+/// invoked.  The full `y[]` for a given `x` is a `Vec<Pointer>` of siblings.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Pointer {
+    /// Lens axis — source URI, platform handle, or relationship label.
+    pub y: String,
+    /// Identity axis — content address (blake3 CID hex).
+    pub x: String,
+}
+
+impl Pointer {
+    /// Construct a dormant pointer.
+    #[must_use]
+    pub fn new(y: impl Into<String>, x: impl Into<String>) -> Self {
+        Self { y: y.into(), x: x.into() }
+    }
+}
+
+/// A pointer while being traversed — fully self-aware for the duration of one hop.
+///
+/// Carries `z` (materialised on invocation), the invoking `y[i]`, all sibling
+/// lenses in `y_potential` (the rest of `y[]`), the traversal depth `hop`, and
+/// a self-diagnosed [`IntegrityState`].
+///
+/// When the traversal moves on, `z` ceases.  The manifold holds only addresses
+/// and potential — never realised state.
+#[derive(Debug, Clone)]
+pub struct InvokedPointer {
+    /// The specific `y[i]` that activated this invocation.
+    pub y_invoked: String,
+    /// Identity axis — content address.
+    pub x: String,
+    /// Observable — materialised at invocation, gone when traversal moves on.
+    pub z: String,
+    /// The rest of `y[]` — all sibling dormant pointers for this `x`.
+    pub y_potential: Vec<Pointer>,
+    /// Distance from the activation seed (0 = direct FTS5 match).
+    pub hop: usize,
+    /// Self-diagnosed integrity state, computed at invocation.
+    pub integrity: IntegrityState,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
