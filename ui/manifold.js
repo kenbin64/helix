@@ -70,7 +70,7 @@ out vec4 v_col;
 void main(){
   vec4 cp=u_vp*vec4(a_pos,1.0);
   gl_Position=cp;
-  gl_PointSize=clamp(a_sz*380.0/cp.w,1.5,32.0);
+  gl_PointSize=clamp(a_sz*380.0/cp.w,2.0,48.0);
   v_col=a_col;
 }`;
 
@@ -180,7 +180,7 @@ export class ManifoldSurface {
       focal: v3.mk(), focalT: v3.mk(),
       theta: 0.4, thetaT: 0.4,
       phi: 0.18, phiT: 0.18,
-      r: 170, rT: 170,
+      r: 80, rT: 80,
     };
 
     // Interaction
@@ -430,7 +430,7 @@ export class ManifoldSurface {
       const cy = top.reduce((s, n) => s + n.home[1], 0) / top.length;
       const cz = top.reduce((s, n) => s + n.home[2], 0) / top.length;
       this._cam.focalT = [cx, cy, cz];
-      this._cam.rT = Math.max(55, Math.min(150, 80 + top.length * 1.5));
+      this._cam.rT = Math.max(40, Math.min(90, 45 + Math.sqrt(top.length) * 5));
     }
   }
 
@@ -601,10 +601,10 @@ export class ManifoldSurface {
       buf[off] = n.pos[0]; buf[off + 1] = n.pos[1]; buf[off + 2] = n.pos[2];
       // Size — perspective scaling handled in vertex shader
       let sz;
-      if (n.id === selId) sz = 0.12 + Math.sin(t * 3.5) * 0.018;
-      else if (n.type === 'oracle') sz = 0.09 + Math.sin(t * 2.2) * 0.014;
-      else if (i === this._hov) sz = 0.055;
-      else sz = 0.022 + n.relevance * 0.045;
+      if (n.id === selId) sz = 9.0 + Math.sin(t * 3.5) * 1.2;
+      else if (n.type === 'oracle') sz = 7.0 + Math.sin(t * 2.2) * 0.9;
+      else if (i === this._hov) sz = 7.5;
+      else sz = 2.0 + n.relevance * 3.0;
       buf[off + 3] = sz;
       // Color — brighter for selected/oracle
       const [r, g, b] = n.col;
@@ -764,14 +764,14 @@ export class ManifoldSurface {
     // 1-0-1 dimensional crossing: fly camera toward selected node (the bridge)
     // z becomes the next x — camera moves through the SingleLine contact point
     this._cam.focalT = v3.cp(n.pos);
-    this._cam.rT = Math.max(45, this._cam.rT * 0.55);
+    this._cam.rT = Math.max(20, this._cam.rT * 0.55);
     this._cam.thetaT += 0.08;  // slight orbit for depth cue
 
     if (this._onNodeSelectCb) this._onNodeSelectCb(n);
   }
 
   _onWheel(e) {
-    this._cam.rT = Math.max(18, Math.min(420, this._cam.rT + e.deltaY * 0.22));
+    this._cam.rT = Math.max(12, Math.min(250, this._cam.rT + e.deltaY * 0.18));
   }
 
   _showFallback() {
