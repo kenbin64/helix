@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use helix_identity::HelixIdentity;
-use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
+use helix_ledger::{ConnectionRecord, ConnectionStatus, LocalLedger, SearchHit};
 use helix_publish::{
     BlueskyAdapter, ConnectedAccount, MastodonAdapter, Platform, PublishRequest,
     PublisherAdapter, TOKEN_REFRESH_SLACK_MS,
@@ -151,6 +151,44 @@ pub fn cmd_traverse(
 #[tauri::command]
 pub fn cmd_ingest_path(vault: String, path: String) -> Result<usize, String> {
     let ledger = open_ledger(&vault)?;
+
+    // Whitelist enforcement: path must be under a whitelisted folder.
+    let whitelist = ledger.get_whitelist().map_err(|e| e.to_string())?;
+    let effective_whitelist = if whitelist.is_empty() { default_whitelist() } else { whitelist };
+    let p = std::path::Path::new(&path);
+    let p_canon = p.canonicalize().map_err(|e| format!("cannot resolve path: {e}"))?;
+
+    let allowed = effective_whitelist.iter().any(|w| {
+        let w_path = std::path::Path::new(w);
+        if let Ok(w_canon) = w_path.canonicalize() {
+            p_canon.starts_with(&w_canon)
+        } else {
+            p_canon.starts_with(w_path)
+        }
+    });
+    if !allowed {
+        return Err(format!("path is outside whitelisted folders: {path}"));
+    }
+
+    // Blacklist check: reject if any pattern matches.
+    let blacklist = ledger.get_blacklist().map_err(|e| e.to_string())?;
+    let blocked = blacklist.iter().any(|b| {
+        if b.contains('*') {
+            let suffix = b.trim_start_matches('*').trim_start_matches('.');
+            path.ends_with(suffix)
+        } else {
+            let b_path = std::path::Path::new(b);
+            if let Ok(b_canon) = b_path.canonicalize() {
+                p_canon.starts_with(&b_canon)
+            } else {
+                p_canon.starts_with(b_path)
+            }
+        }
+    });
+    if blocked {
+        return Err(format!("path is blacklisted: {path}"));
+    }
+
     let ts = now_ms();
     let entries = ledger.ingest_path(PathBuf::from(&path)).map_err(|e| e.to_string())?;
     let _ = ledger.ingest_text(format!("helix:command/ingest/{ts}"), path);
@@ -239,6 +277,7 @@ pub fn cmd_connect_bluesky(
         refresh_jwt:   account.refresh_jwt.clone(),
         expires_at_ms: account.expires_at_ms,
         updated_at_ms: now_ms(),
+        status:        Default::default(),
     };
     ledger.save_connection(&conn).map_err(|e| e.to_string())?;
     let payload = format!(
@@ -271,6 +310,7 @@ pub fn cmd_connect_mastodon(
         refresh_jwt:   None,
         expires_at_ms: account.expires_at_ms,
         updated_at_ms: now_ms(),
+        status:        Default::default(),
     };
     ledger.save_connection(&conn).map_err(|e| e.to_string())?;
     let payload = format!(
@@ -408,7 +448,125 @@ pub fn cmd_command_history(
         .collect())
 }
 
+// ── Connections Hub ───────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+pub struct ConnectionDto {
+    pub platform:      String,
+    pub handle:        String,
+    pub did:           String,
+    pub status:        String,
+    pub expires_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+/// Return all stored platform connections with computed status.
+#[tauri::command]
+pub fn cmd_list_connections(vault: String) -> Result<Vec<ConnectionDto>, String> {
+    let ledger = open_ledger(&vault)?;
+    let now    = now_ms();
+    let recs   = ledger.list_connections().map_err(|e| e.to_string())?;
+    Ok(recs.into_iter().map(|r| {
+        let status = if r.status == ConnectionStatus::Blacklisted {
+            "blacklisted"
+        } else if r.access_jwt.is_empty() {
+            "disconnected"
+        } else if now < r.expires_at_ms {
+            "connected"
+        } else {
+            "disconnected"
+        };
+        ConnectionDto {
+            platform:      r.platform,
+            handle:        r.handle,
+            did:           r.did,
+            status:        status.to_string(),
+            expires_at_ms: r.expires_at_ms,
+            updated_at_ms: r.updated_at_ms,
+        }
+    }).collect())
+}
+
+// ── Whitelist / Blacklist ─────────────────────────────────────────────────────
+
+/// Return whitelisted local paths; returns OS default user folders if none stored.
+#[tauri::command]
+pub fn cmd_get_whitelist(vault: String) -> Result<Vec<String>, String> {
+    let ledger  = open_ledger(&vault)?;
+    let stored  = ledger.get_whitelist().map_err(|e| e.to_string())?;
+    if stored.is_empty() { Ok(default_whitelist()) } else { Ok(stored) }
+}
+
+/// Persist a new whitelist.
+#[tauri::command]
+pub fn cmd_set_whitelist(vault: String, paths: Vec<String>) -> Result<(), String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.set_whitelist(&paths).map_err(|e| e.to_string())
+}
+
+/// Return user-defined blacklist patterns.
+#[tauri::command]
+pub fn cmd_get_blacklist(vault: String) -> Result<Vec<String>, String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.get_blacklist().map_err(|e| e.to_string())
+}
+
+/// Persist a new blacklist.
+#[tauri::command]
+pub fn cmd_set_blacklist(vault: String, patterns: Vec<String>) -> Result<(), String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.set_blacklist(&patterns).map_err(|e| e.to_string())
+}
+
+// ── Vault UI lock ─────────────────────────────────────────────────────────────
+
+/// Returns true if vault UI lock is enabled.
+#[tauri::command]
+pub fn cmd_vault_lock_enabled(vault: String) -> Result<bool, String> {
+    let ledger = open_ledger(&vault)?;
+    Ok(ledger.vault_lock_enabled())
+}
+
+/// Enable vault UI lock with a master password (minimum 4 characters).
+#[tauri::command]
+pub fn cmd_vault_set_lock(vault: String, password: String) -> Result<(), String> {
+    if password.len() < 4 {
+        return Err("password must be at least 4 characters".into());
+    }
+    let ledger = open_ledger(&vault)?;
+    ledger.vault_set_lock(&password).map_err(|e| e.to_string())
+}
+
+/// Verify a password against the stored vault lock verifier.
+#[tauri::command]
+pub fn cmd_vault_verify_password(vault: String, password: String) -> Result<bool, String> {
+    let ledger = open_ledger(&vault)?;
+    Ok(ledger.vault_verify_password(&password))
+}
+
+/// Remove the vault UI lock.
+#[tauri::command]
+pub fn cmd_vault_clear_lock(vault: String) -> Result<(), String> {
+    let ledger = open_ledger(&vault)?;
+    ledger.vault_clear_lock().map_err(|e| e.to_string())
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+fn default_whitelist() -> Vec<String> {
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_default();
+    if home.is_empty() {
+        return vec![];
+    }
+    let base = std::path::Path::new(&home);
+    let mut paths = vec![home.clone()];
+    for folder in &["Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos"] {
+        paths.push(base.join(folder).to_string_lossy().into_owned());
+    }
+    paths
+}
 
 fn resolve_bluesky_account(
     ledger:  &LocalLedger,
@@ -439,6 +597,7 @@ fn resolve_bluesky_account(
                     refresh_jwt:   refreshed.refresh_jwt.clone(),
                     expires_at_ms: refreshed.expires_at_ms,
                     updated_at_ms: now,
+                    status:        Default::default(),
                 };
                 let _ = ledger.save_connection(&conn);
                 return Ok(refreshed);

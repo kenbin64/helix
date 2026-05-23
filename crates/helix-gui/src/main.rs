@@ -30,6 +30,18 @@ fn main() {
             commands::cmd_bookmark_add,
             commands::cmd_bookmark_list,
             commands::cmd_command_history,
+            // Connections Hub
+            commands::cmd_list_connections,
+            // Whitelist / blacklist
+            commands::cmd_get_whitelist,
+            commands::cmd_set_whitelist,
+            commands::cmd_get_blacklist,
+            commands::cmd_set_blacklist,
+            // Vault UI lock
+            commands::cmd_vault_lock_enabled,
+            commands::cmd_vault_set_lock,
+            commands::cmd_vault_verify_password,
+            commands::cmd_vault_clear_lock,
         ])
         .run(tauri::generate_context!())
         .expect("error while running HELIX");

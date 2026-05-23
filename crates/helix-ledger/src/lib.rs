@@ -55,6 +55,21 @@ const SKIP_FILE_EXTS: &[&str] = &[
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
+/// GUI-visible connection status for a platform account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ConnectionStatus {
+	/// No valid token on file (default).
+	#[default]
+	Disconnected,
+	/// Token present and within expiry window.
+	Connected,
+	/// OAuth flow or credential validation is in progress.
+	Connecting,
+	/// User has explicitly blacklisted this platform.
+	Blacklisted,
+}
+
 /// Persisted connection record for one platform account.
 ///
 /// Stored as a JSON blob in the `connections` table, keyed by
@@ -75,6 +90,9 @@ pub struct ConnectionRecord {
 	pub expires_at_ms: i64,
 	/// Milliseconds since unix epoch when this record was last written.
 	pub updated_at_ms: i64,
+	/// GUI display status — not used by the publish pipeline.
+	#[serde(default)]
+	pub status: ConnectionStatus,
 }
 
 /// One append-only record in the local HELIX ledger.
@@ -418,6 +436,136 @@ impl LocalLedger {
 			Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
 			Err(e) => Err(db_err(e)),
 		}
+	}
+
+	/// Return all stored platform connection records.
+	///
+	/// Rows whose `z` cannot be parsed as [`ConnectionRecord`] are silently
+	/// skipped (they may be whitelist/blacklist/vault-lock config entries).
+	pub fn list_connections(&self) -> io::Result<Vec<ConnectionRecord>> {
+		let mut stmt = self.conn.prepare(
+			"SELECT z FROM lenses \
+			 WHERE y NOT LIKE 'system://%' AND y NOT LIKE 'vault:%'",
+		).map_err(db_err)?;
+		let rows: Vec<ConnectionRecord> = stmt
+			.query_map([], |row| row.get::<_, String>(0))
+			.map_err(db_err)?
+			.filter_map(|r| r.ok())
+			.filter_map(|z| serde_json::from_str::<ConnectionRecord>(&z).ok())
+			.collect();
+		Ok(rows)
+	}
+
+	/// Read a raw value from the lenses table by key.
+	///
+	/// Used for system config entries (whitelist, blacklist, vault lock).
+	pub fn get_config(&self, key: &str) -> io::Result<Option<String>> {
+		match self.conn.query_row(
+			"SELECT z FROM lenses WHERE y = ?1",
+			params![key],
+			|row| row.get::<_, String>(0),
+		) {
+			Ok(z) => Ok(Some(z)),
+			Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+			Err(e) => Err(db_err(e)),
+		}
+	}
+
+	/// Upsert a raw value into the lenses table by key.
+	pub fn set_config(&self, key: &str, value: &str) -> io::Result<()> {
+		self.conn.execute(
+			"INSERT INTO lenses (y, z) VALUES (?1, ?2) \
+			 ON CONFLICT(y) DO UPDATE SET z = excluded.z",
+			params![key, value],
+		).map_err(db_err)?;
+		Ok(())
+	}
+
+	/// Return user-whitelisted local paths.  Empty means no whitelist stored.
+	pub fn get_whitelist(&self) -> io::Result<Vec<String>> {
+		Ok(self
+			.get_config("system://config/whitelist")?
+			.unwrap_or_default()
+			.lines()
+			.filter(|l| !l.trim().is_empty())
+			.map(str::to_owned)
+			.collect())
+	}
+
+	/// Persist user-whitelisted local paths (newline-separated).
+	pub fn set_whitelist(&self, paths: &[String]) -> io::Result<()> {
+		self.set_config("system://config/whitelist", &paths.join("\n"))
+	}
+
+	/// Return user-defined blacklist patterns.
+	pub fn get_blacklist(&self) -> io::Result<Vec<String>> {
+		Ok(self
+			.get_config("system://config/blacklist")?
+			.unwrap_or_default()
+			.lines()
+			.filter(|l| !l.trim().is_empty())
+			.map(str::to_owned)
+			.collect())
+	}
+
+	/// Persist user-defined blacklist patterns (newline-separated).
+	pub fn set_blacklist(&self, patterns: &[String]) -> io::Result<()> {
+		self.set_config("system://config/blacklist", &patterns.join("\n"))
+	}
+
+	/// Returns `true` if vault UI lock is enabled.
+	pub fn vault_lock_enabled(&self) -> bool {
+		self.get_config("vault:lock_verifier")
+			.ok()
+			.flatten()
+			.is_some()
+	}
+
+	/// Enable vault UI lock with a master password.
+	///
+	/// Derives a salt from blake3(timestamp || password) so no `rand` dep is
+	/// needed.  Not a full crypto KDF — this is a UI-level lock.
+	/// Full encryption requires enabling the `sqlcipher` feature.
+	pub fn vault_set_lock(&self, password: &str) -> io::Result<()> {
+		let ts_bytes = now_ms().to_le_bytes();
+		let mut salt_hasher = blake3::Hasher::new();
+		salt_hasher.update(&ts_bytes);
+		salt_hasher.update(password.as_bytes());
+		salt_hasher.update(b"helix-vault-salt-v1");
+		let salt: [u8; 32] = *salt_hasher.finalize().as_bytes();
+		let salt_hex: String = salt.iter().map(|b| format!("{b:02x}")).collect();
+		let verifier = vault_derive_verifier(&salt, password);
+		self.set_config("vault:lock_verifier", &format!("{salt_hex}:{verifier}"))
+	}
+
+	/// Verify a password against the stored vault lock verifier.
+	///
+	/// Returns `true` if no lock is set (vault is unlocked by default).
+	pub fn vault_verify_password(&self, password: &str) -> bool {
+		let Some(stored) = self.get_config("vault:lock_verifier").ok().flatten() else {
+			return true;
+		};
+		let Some((salt_hex, expected)) = stored.split_once(':') else {
+			return false;
+		};
+		let salt_bytes: Vec<u8> = (0..salt_hex.len())
+			.step_by(2)
+			.filter_map(|i| u8::from_str_radix(&salt_hex[i..i + 2], 16).ok())
+			.collect();
+		if salt_bytes.len() != 32 {
+			return false;
+		}
+		let mut salt = [0u8; 32];
+		salt.copy_from_slice(&salt_bytes);
+		vault_derive_verifier(&salt, password) == expected
+	}
+
+	/// Remove the vault UI lock.
+	pub fn vault_clear_lock(&self) -> io::Result<()> {
+		self.conn
+			.execute("DELETE FROM lenses WHERE y = 'vault:lock_verifier'", [])
+			.map_err(db_err)?;
+		Ok(())
 	}
 
 	/// Walk the manifold graph from an FTS5 activation seed.
@@ -924,6 +1072,15 @@ fn clamp_to_char_boundary(s: &str, idx: usize) -> usize {
 	i
 }
 
+/// Derive a vault lock verifier string: blake3(salt || "vault-lock-v1" || password).
+fn vault_derive_verifier(salt: &[u8; 32], password: &str) -> String {
+	let mut hasher = blake3::Hasher::new();
+	hasher.update(salt);
+	hasher.update(b"vault-lock-v1");
+	hasher.update(password.as_bytes());
+	hasher.finalize().to_hex().to_string()
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;
@@ -1000,6 +1157,7 @@ mod tests {
 			refresh_jwt: Some("refresh-token".to_string()),
 			expires_at_ms: 9_999_999_999_999,
 			updated_at_ms: 1_000_000_000_000,
+			status: Default::default(),
 		};
 		ledger.save_connection(&rec).expect("save");
 
@@ -1025,6 +1183,7 @@ mod tests {
 			refresh_jwt: None,
 			expires_at_ms: 1_000,
 			updated_at_ms: 500,
+			status: Default::default(),
 		};
 		ledger.save_connection(&first).expect("save first");
 
@@ -1036,6 +1195,7 @@ mod tests {
 			refresh_jwt: Some("refresh-v2".to_string()),
 			expires_at_ms: 9_999,
 			updated_at_ms: 2_000,
+			status: Default::default(),
 		};
 		ledger.save_connection(&second).expect("save second");
 
@@ -1093,6 +1253,7 @@ mod tests {
 			refresh_jwt: None,
 			expires_at_ms: 9_999_999,
 			updated_at_ms: 1_000_000,
+			status: Default::default(),
 		};
 		let mut map = std::collections::HashMap::new();
 		map.insert("bluesky:legacy.example".to_string(), rec.clone());

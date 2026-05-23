@@ -14,6 +14,8 @@ import { InsightView } from './views/insight.js';
 import { SocialsView } from './views/socials.js';
 import { SyncView } from './views/sync.js';
 import { SettingsView } from './views/settings.js';
+import { ConnectionsView } from './views/connections.js';
+import { mountUnlockScreen } from './views/unlock.js';
 
 // ── IPC bridge ────────────────────────────────────────────────────────────────
 
@@ -41,6 +43,18 @@ export const helix = {
   bookmarkAdd: (vault, name, command) => invoke('cmd_bookmark_add', { vault, name, command }),
   bookmarkList: (vault, limit = 40) => invoke('cmd_bookmark_list', { vault, limit }),
   commandHistory: (vault, prefix = '', limit = 50) => invoke('cmd_command_history', { vault, prefix, limit }),
+  // Connections Hub
+  listConnections: (vault) => invoke('cmd_list_connections', { vault }),
+  // Whitelist / blacklist
+  getWhitelist: (vault) => invoke('cmd_get_whitelist', { vault }),
+  setWhitelist: (vault, paths) => invoke('cmd_set_whitelist', { vault, paths }),
+  getBlacklist: (vault) => invoke('cmd_get_blacklist', { vault }),
+  setBlacklist: (vault, patterns) => invoke('cmd_set_blacklist', { vault, patterns }),
+  // Vault UI lock
+  vaultLockEnabled: (vault) => invoke('cmd_vault_lock_enabled', { vault }),
+  vaultSetLock: (vault, password) => invoke('cmd_vault_set_lock', { vault, password }),
+  vaultVerifyPassword: (vault, password) => invoke('cmd_vault_verify_password', { vault, password }),
+  vaultClearLock: (vault) => invoke('cmd_vault_clear_lock', { vault }),
 };
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -116,6 +130,7 @@ const VIEWS = {
   insight: InsightView,
   socials: SocialsView,
   sync: SyncView,
+  connections: ConnectionsView,
   settings: SettingsView,
 };
 
@@ -148,5 +163,19 @@ document.getElementById('sidebar').addEventListener('click', e => {
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
 
 statusbar.updateVault(state.vault);
-state.refreshIdentity();
-navigate('search');
+
+async function bootstrap() {
+  let locked = false;
+  try { locked = await helix.vaultLockEnabled(state.vault); } catch { /* vault may not exist yet */ }
+  if (locked) {
+    await mountUnlockScreen(helix, state, () => {
+      state.refreshIdentity();
+      navigate('search');
+    });
+  } else {
+    state.refreshIdentity();
+    navigate('search');
+  }
+}
+
+bootstrap();

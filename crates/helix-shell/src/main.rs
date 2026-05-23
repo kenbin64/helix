@@ -98,6 +98,7 @@ fn run() -> Result<(), String> {
                 refresh_jwt: account.refresh_jwt.clone(),
                 expires_at_ms: account.expires_at_ms,
                 updated_at_ms: now_ms() as i64,
+                status: Default::default(),
             };
             ledger.save_connection(&conn).map_err(|e| e.to_string())?;
             let payload = format!(
@@ -256,6 +257,7 @@ fn run() -> Result<(), String> {
                 refresh_jwt: None,
                 expires_at_ms: account.expires_at_ms,
                 updated_at_ms: now_ms() as i64,
+                status: Default::default(),
             };
             ledger.save_connection(&conn).map_err(|e| e.to_string())?;
             let payload = format!(
@@ -1049,6 +1051,7 @@ fn resolve_bluesky_account(
                     refresh_jwt: refreshed.refresh_jwt.clone(),
                     expires_at_ms: refreshed.expires_at_ms,
                     updated_at_ms: now,
+                    status: Default::default(),
                 };
                 let _ = ledger.save_connection(&conn);
                 return Ok(refreshed);
@@ -1067,6 +1070,7 @@ fn resolve_bluesky_account(
         refresh_jwt: account.refresh_jwt.clone(),
         expires_at_ms: account.expires_at_ms,
         updated_at_ms: now,
+        status: Default::default(),
     };
     let _ = ledger.save_connection(&conn);
     Ok(account)
@@ -1107,6 +1111,7 @@ fn resolve_mastodon_account(
         refresh_jwt: None,
         expires_at_ms: account.expires_at_ms,
         updated_at_ms: now_ms() as i64,
+        status: Default::default(),
     };
     let _ = ledger.save_connection(&conn);
     Ok(account)
