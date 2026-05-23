@@ -57,6 +57,7 @@ export class SearchView {
       this._debounce = setTimeout(() => {
         const t = q.value.trim();
         if (t.length >= 2) this._doSearch(t);
+        else if (t.length === 0) this._loadInitial();
       }, 380);
     });
 
@@ -75,6 +76,32 @@ export class SearchView {
 
     q.focus();
     this._probeOracle();
+
+    // Populate the manifold with all vault entries immediately — the cube is always on.
+    // The lens (y) modulates relevance; it does not replace entries.
+    this._loadInitial();
+  }
+
+  /** Load all vault entries into the manifold so the 3D cube is populated on startup. */
+  async _loadInitial() {
+    try {
+      const rows = await this._h.manifestSince(this._s.vault, 0);
+      if (!rows || rows.length === 0) return;
+      // ManifestRowDto: { y: source, x: cid, timestamp_ms }
+      // → SearchHitDto shape: { cid, source, snippet, matches }
+      // All entries start with equal weight (matches=1); the lens highlights later.
+      const hits = rows.slice(0, 250).map(r => ({
+        cid: r.x,
+        source: r.y,
+        // Use the last non-empty path segment as the label so hover shows something readable.
+        snippet: r.y.split(/[/\\?#]/).filter(Boolean).pop() || r.y,
+        matches: 1,
+      }));
+      this._manifold.setNodes(hits);
+      this._sb.msg(`${hits.length} entr${hits.length !== 1 ? 'ies' : 'y'} in vault`);
+    } catch (_) {
+      // New or empty vault — the manifold empty-state hint is already drawn.
+    }
   }
 
   unmount() {
@@ -96,7 +123,7 @@ export class SearchView {
   }
 
   async _doSearch(q) {
-    if (!q) return;
+    if (!q) { this._loadInitial(); return; }
     this._manifold.setLensText(q);
     try {
       if (this._mode === 'ask' && this._oracleOnline) {
@@ -104,13 +131,29 @@ export class SearchView {
         this._manifold.setNodes(result.hits || []);
         if (result.answer) this._manifold.setOracleAnswer(result);
         this._sb.msg(`Oracle · ${result.hits?.length || 0} context nodes`);
-      } else {
-        const hits = await this._h.nlSearch(this._s.vault, q);
+        return;
+      }
+
+      // Try NL search; fall back to basic FTS if the NL parser strips all terms.
+      let hits;
+      try {
+        hits = await this._h.nlSearch(this._s.vault, q);
+      } catch (_nlErr) {
+        // NL parse produced empty terms or an FTS error — try raw search.
+        hits = await this._h.search(this._s.vault, q, 20);
+      }
+
+      if (hits.length > 0) {
         this._manifold.setNodes(hits);
-        this._sb.msg(`${hits.length} node${hits.length !== 1 ? 's' : ''} in manifold`);
+        this._sb.msg(`${hits.length} node${hits.length !== 1 ? 's' : ''} matched`);
+      } else {
+        // No matches — keep existing nodes visible, just dim them via setLensText.
+        this._sb.msg('No matches — lens through vault');
+        this._loadInitial();
       }
     } catch (err) {
-      this._sb.msg(`Error: ${err}`);
+      this._sb.msg(`Search error: ${err}`);
+      this._loadInitial();  // restore the cube so the user isn't left with nothing
     }
   }
 
