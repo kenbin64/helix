@@ -55,6 +55,11 @@ export const helix = {
   vaultSetLock: (vault, password) => invoke('cmd_vault_set_lock', { vault, password }),
   vaultVerifyPassword: (vault, password) => invoke('cmd_vault_verify_password', { vault, password }),
   vaultClearLock: (vault) => invoke('cmd_vault_clear_lock', { vault }),
+  // Oracle — MIND substrate (Layer 6)
+  // x=vault entries, y=question, z=answer (z=x·y circuit)
+  oracleAvailable: () => invoke('cmd_oracle_available', {}),
+  nlSearch: (vault, query, limit = 20) => invoke('cmd_nl_search', { vault, query, limit }),
+  oracleAsk: (vault, question, limit = 13) => invoke('cmd_oracle_ask', { vault, question, limit }),
 };
 
 // ── State ─────────────────────────────────────────────────────────────────────

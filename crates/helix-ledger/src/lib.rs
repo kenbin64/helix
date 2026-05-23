@@ -405,6 +405,66 @@ impl LocalLedger {
 		Ok(hits)
 	}
 
+	/// FTS5 search with optional time-window and source-scope filters.
+	///
+	/// - `since_ms`  — lower bound in ms since epoch; pass `-1` for no filter.
+	/// - `scope_prefix` — source URI prefix filter (e.g. `"social://bluesky"`);
+	///   pass `""` for no filter.
+	///
+	/// Results are ranked by occurrence count, same as [`Self::search`].
+	pub fn search_since(
+		&self,
+		query: &str,
+		since_ms: i64,
+		scope_prefix: &str,
+		limit: usize,
+	) -> io::Result<Vec<SearchHit>> {
+		let query_lc = query.to_lowercase();
+		if query_lc.is_empty() {
+			return Ok(Vec::new());
+		}
+		let fts_query = format!("\"{}\"", query.replace('"', ""));
+		// Build SQL dynamically to avoid FTS5 parameter-binding quirks with MATCH.
+		// since_ms=-1 disables timestamp filter; empty scope_prefix disables source filter.
+		let mut stmt = self.conn.prepare(
+			"SELECT c.x, p.y, c.z \
+			 FROM content_fts \
+			 JOIN content c ON c.rowid = content_fts.rowid \
+			 JOIN points  p ON p.x     = c.x \
+			 WHERE content_fts MATCH ?1 \
+			   AND (?2 < 0 OR p.timestamp_ms >= ?2) \
+			   AND (?3 = '' OR p.y LIKE ?3 || '%') \
+			 LIMIT ?4",
+		).map_err(db_err)?;
+		let rows = stmt.query_map(
+			params![fts_query, since_ms, scope_prefix, limit as i64],
+			|row| {
+				Ok((
+					row.get::<_, String>(0)?,
+					row.get::<_, String>(1)?,
+					row.get::<_, String>(2)?,
+				))
+			},
+		).map_err(db_err)?;
+		let mut hits = Vec::new();
+		for row in rows {
+			let (cid, source, text) = row.map_err(db_err)?;
+			let text_lc   = text.to_lowercase();
+			let source_lc = source.to_lowercase();
+			let text_matches   = text_lc.match_indices(query_lc.as_str()).count();
+			let source_matches = source_lc.match_indices(query_lc.as_str()).count();
+			let matches        = (text_matches + source_matches).max(1);
+			let snippet = if text_matches > 0 {
+				make_snippet(&text, &query_lc)
+			} else {
+				format!("source={source} (matched source path/uri)")
+			};
+			hits.push(SearchHit { cid, source, snippet, matches });
+		}
+		hits.sort_by(|a, b| b.matches.cmp(&a.matches));
+		Ok(hits)
+	}
+
 	/// Upsert a connection record into the `lenses` table.
 	///
 	/// Lens key is `"platform:handle"` (the y-axis address).  The z observable

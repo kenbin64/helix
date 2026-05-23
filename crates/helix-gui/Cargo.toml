@@ -19,6 +19,7 @@ serde_json  = "1"
 helix-core      = { path = "../helix-core"     }
 helix-identity  = { path = "../helix-identity" }
 helix-ledger    = { path = "../helix-ledger"   }
+helix-oracle    = { path = "../helix-oracle"   }
 helix-publish   = { path = "../helix-publish"  }
 helix-ingest    = { path = "../helix-ingest"   }
 helix-sync      = { path = "../helix-sync"     }

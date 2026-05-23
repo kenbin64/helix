@@ -5,6 +5,7 @@ members = [
     "crates/helix-eval",
     "crates/helix-identity",
     "crates/helix-ledger",
+    "crates/helix-oracle",
     "crates/helix-publish",
     "crates/helix-ingest",
     "crates/helix-provenance",

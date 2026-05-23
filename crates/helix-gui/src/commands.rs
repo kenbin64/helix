@@ -551,6 +551,120 @@ pub fn cmd_vault_clear_lock(vault: String) -> Result<(), String> {
     ledger.vault_clear_lock().map_err(|e| e.to_string())
 }
 
+// ── Oracle commands ───────────────────────────────────────────────────────────
+
+use helix_oracle::{ask_oracle, oracle_available, parse_nl_query, OracleAnswer, ParsedQuery};
+
+#[derive(Serialize)]
+pub struct ParsedQueryDto {
+    pub fts_terms: String,
+    pub scope:     Option<String>,
+    pub since_ms:  i64,
+    pub until_ms:  i64,
+    pub mode:      String,
+    pub original:  String,
+}
+
+impl From<ParsedQuery> for ParsedQueryDto {
+    fn from(q: ParsedQuery) -> Self {
+        Self {
+            fts_terms: q.fts_terms,
+            scope:     q.scope,
+            since_ms:  q.since_ms,
+            until_ms:  q.until_ms,
+            mode:      format!("{:?}", q.mode),
+            original:  q.original,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct OracleAnswerDto {
+    pub answer:      String,
+    pub source_cids: Vec<String>,
+    pub model:       String,
+    pub confidence:  f64,
+    /// Raw FTS5 hits that seeded the oracle context (always present).
+    pub hits:        Vec<SearchHitDto>,
+}
+
+/// Probe whether Ollama is available at localhost:11434.
+#[tauri::command]
+pub fn cmd_oracle_available() -> bool {
+    oracle_available()
+}
+
+/// Parse a natural-language query into FTS5 terms + scope/date filters.
+///
+/// Always succeeds — no I/O, no Ollama required.
+#[tauri::command]
+pub fn cmd_nl_search(
+    vault:  String,
+    query:  String,
+    limit:  usize,
+) -> Result<Vec<SearchHitDto>, String> {
+    let parsed = parse_nl_query(&query);
+    let ledger = open_ledger(&vault)?;
+    let scope  = parsed.scope.as_deref().unwrap_or("");
+    let hits = ledger
+        .search_since(&parsed.fts_terms, parsed.since_ms, scope, limit)
+        .map_err(|e| e.to_string())?;
+    Ok(hits.into_iter().map(SearchHitDto::from).collect())
+}
+
+/// Ask the oracle a question grounded entirely in the vault.
+///
+/// Runs NL search for context, then synthesizes with Ollama.
+/// Falls back to raw FTS5 hits (no synthesis) when Ollama is unavailable.
+#[tauri::command]
+pub fn cmd_oracle_ask(
+    vault:    String,
+    question: String,
+    limit:    usize,
+) -> Result<OracleAnswerDto, String> {
+    let parsed  = parse_nl_query(&question);
+    let ledger  = open_ledger(&vault)?;
+    let scope   = parsed.scope.as_deref().unwrap_or("");
+    // Fetch more context than we surface to give the oracle signal density
+    let raw_hits = ledger
+        .search_since(&parsed.fts_terms, parsed.since_ms, scope, limit.max(13))
+        .map_err(|e| e.to_string())?;
+
+    let hit_dtos: Vec<SearchHitDto> = raw_hits.iter().map(|h| SearchHitDto {
+        cid:     h.cid.clone(),
+        source:  h.source.clone(),
+        snippet: h.snippet.clone(),
+        matches: h.matches,
+    }).collect();
+
+    // Attempt oracle synthesis
+    let context: Vec<(&str, &str)> = raw_hits
+        .iter()
+        .take(limit.max(8))
+        .map(|h| (h.cid.as_str(), h.snippet.as_str()))
+        .collect();
+
+    match ask_oracle(&question, &context) {
+        Ok(ans) => Ok(OracleAnswerDto {
+            answer:      ans.answer,
+            source_cids: ans.source_cids,
+            model:       ans.model,
+            confidence:  ans.confidence,
+            hits:        hit_dtos,
+        }),
+        Err(_) => {
+            // Graceful fallback: return hits with a note that synthesis is unavailable
+            Ok(OracleAnswerDto {
+                answer:      String::new(),
+                source_cids: vec![],
+                model:       String::new(),
+                confidence:  0.0,
+                hits:        hit_dtos,
+            })
+        }
+    }
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 fn default_whitelist() -> Vec<String> {

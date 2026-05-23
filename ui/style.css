@@ -1075,3 +1075,93 @@ table.results td {
   min-height: 16px;
   text-align: center;
 }
+
+/* ── Oracle / Ask mode ─────────────────────────────────────────────────────── */
+
+.mode-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mode-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.12s, color 0.12s;
+}
+
+.mode-btn.active {
+  background: var(--accent-dim);
+  color: var(--bg);
+}
+
+.mode-btn:not(.active):hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* Oracle availability dot — shown inside Ask button */
+.oracle-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6b7280;
+  /* offline — grey */
+  display: inline-block;
+  flex-shrink: 0;
+  transition: background 0.3s;
+}
+
+.oracle-dot--online {
+  background: #22c55e;
+  /* online — green */
+  box-shadow: 0 0 4px #22c55e88;
+}
+
+/* Oracle answer panel (z surface rendered above results) */
+.oracle-answer {
+  margin: 12px 12px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.oracle-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.oracle-model {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--accent-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.oracle-confidence {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.oracle-text {
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

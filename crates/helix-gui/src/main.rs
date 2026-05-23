@@ -42,6 +42,10 @@ fn main() {
             commands::cmd_vault_set_lock,
             commands::cmd_vault_verify_password,
             commands::cmd_vault_clear_lock,
+            // Oracle (MIND substrate — Layer 6)
+            commands::cmd_oracle_available,
+            commands::cmd_nl_search,
+            commands::cmd_oracle_ask,
         ])
         .run(tauri::generate_context!())
         .expect("error while running HELIX");
