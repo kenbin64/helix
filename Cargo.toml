@@ -10,6 +10,7 @@ members = [
     "crates/helix-provenance",
     "crates/helix-sync",
     "crates/helix-shell",
+    "crates/helix-gui",
 ]
 
 [workspace.package]

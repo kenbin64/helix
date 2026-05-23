@@ -56,28 +56,36 @@ pub struct QrTarget {
 /// One pointer row from the `points` table.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ManifestRow {
+    /// Milliseconds since unix epoch when the row was written.
     pub timestamp_ms: i64,
+    /// Lens / source identifier (y axis).
     pub y: String,
+    /// Content-address of the payload (x axis).
     pub x: String,
 }
 
 /// One content row from the `content` table.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContentRow {
+    /// Content-address of the payload (x axis).
     pub x: String,
+    /// Raw payload text (z axis).
     pub z: String,
 }
 
 /// Body of `POST /push`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PushPayload {
+    /// Pointer rows to merge into the receiving vault.
     pub rows: Vec<ManifestRow>,
+    /// Content rows to merge into the receiving vault.
     pub content: Vec<ContentRow>,
 }
 
 /// Response of `POST /push`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PushResult {
+    /// Number of new rows accepted into the ledger.
     pub accepted: usize,
 }
 

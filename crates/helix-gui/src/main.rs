@@ -1,0 +1,36 @@
+//! HELIX GUI — Tauri 2.0 desktop application.
+//!
+//! Registers all IPC commands and launches the Tauri webview host.
+// HELIX GUI — Tauri 2.0 entry point.
+//
+// Registers all IPC commands and starts the Tauri application.
+// The web frontend lives in ui/ and communicates via `window.__TAURI__.core.invoke`.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            commands::cmd_identity,
+            commands::cmd_stats,
+            commands::cmd_search,
+            commands::cmd_hot_search,
+            commands::cmd_manifest_since,
+            commands::cmd_traverse,
+            commands::cmd_ingest_path,
+            commands::cmd_publish_bluesky,
+            commands::cmd_publish_mastodon,
+            commands::cmd_connect_bluesky,
+            commands::cmd_connect_mastodon,
+            commands::cmd_archive_bluesky,
+            commands::cmd_archive_mastodon,
+            commands::cmd_sync_qr,
+            commands::cmd_bookmark_add,
+            commands::cmd_bookmark_list,
+            commands::cmd_command_history,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running HELIX");
+}

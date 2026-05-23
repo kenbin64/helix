@@ -7,7 +7,7 @@ Purpose: This file is the first thing any new AI agent should read when opened i
 - Project: HELIX
 - Core equation: `z = x * y` (Relation), `z = x * y^2` (Form)
 - Product intent: local-first personal search and publish system
-- Current code status: local CLI + Bluesky auth/publish HTTP bridge + Mastodon auth/publish HTTP bridge + durable connection registry are implemented and tested
+- Current code status: local CLI + Bluesky auth/publish HTTP bridge + Mastodon auth/publish HTTP bridge + durable connection registry + Tauri 2.0 GUI scaffold (`helix-gui`) are implemented and tested
 
 ## Non-Negotiable Rules
 
@@ -58,7 +58,8 @@ cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limi
 
 1. Implement HUID (salted external identifier for published entries — `blake3(cid_salt || "huid-v1" || canonical_cid)`) in `helix-publish` publish flow.
 2. Implement `helix-provenance` OpenTimestamps anchor (batch CIDs, submit to OTS calendar, store proof).
-3. Keep README and architecture docs in sync with each increment.
+3. Wire `helix-gui` Tauri IPC commands to live backend (currently scaffold — commands compile but call placeholder logic).
+4. Keep README and architecture docs in sync with each increment.
 
 ## Commercial Model (load-bearing — read before any distribution work)
 

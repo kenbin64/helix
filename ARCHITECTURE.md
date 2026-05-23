@@ -1,6 +1,6 @@
 # HELIX Architecture
 
-> **Status:** v0.0.25-dev — locked design with local shell bridge active.
+> **Status:** v0.0.39-dev — Tauri 2.0 GUI scaffold wired; CLI bridge active.
 > **Audience:** the implementer (you, future-you, contributors).
 > **Read order:** [`MANIFESTO.md`](MANIFESTO.md) for promises → [`GOVERNANCE.md`](GOVERNANCE.md) for axioms → this document for the how → [`helix.manifold.json`](helix.manifold.json) for the formal spec.
 > **Authority:** for intent conflicts, `GOVERNANCE.md` wins. For structural conflicts, `helix.manifold.json` wins. This document mediates between them in prose.
