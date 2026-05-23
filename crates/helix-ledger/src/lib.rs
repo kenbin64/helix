@@ -624,6 +624,86 @@ impl LocalLedger {
 
 		Ok(result)
 	}
+	/// Return all pointer rows newer than `since_ms`, for delta sync.
+	///
+	/// Returns `(y, x, timestamp_ms)` tuples ordered by timestamp ascending.
+	/// Pass `0` to get all rows (full sync).
+	pub fn manifest_since(&self, since_ms: i64) -> io::Result<Vec<(String, String, i64)>> {
+		let mut stmt = self.conn.prepare(
+			"SELECT y, x, timestamp_ms FROM points WHERE timestamp_ms > ?1 ORDER BY timestamp_ms",
+		).map_err(db_err)?;
+		let rows = stmt
+			.query_map(params![since_ms], |row| {
+				Ok((
+					row.get::<_, String>(0)?,
+					row.get::<_, String>(1)?,
+					row.get::<_, i64>(2)?,
+				))
+			})
+			.map_err(db_err)?
+			.collect::<Result<_, _>>()
+			.map_err(db_err)?;
+		Ok(rows)
+	}
+
+	/// Return content rows for the given x (CID) list, for delta sync.
+	///
+	/// Only returns rows whose x is present in `content` — unknown CIDs are
+	/// silently omitted.
+	pub fn content_for_xs(&self, xs: &[String]) -> io::Result<Vec<(String, String)>> {
+		if xs.is_empty() {
+			return Ok(Vec::new());
+		}
+		let placeholders: String = (1..=xs.len())
+			.map(|i| format!("?{i}"))
+			.collect::<Vec<_>>()
+			.join(", ");
+		let sql = format!("SELECT x, z FROM content WHERE x IN ({placeholders})");
+		let mut stmt = self.conn.prepare(&sql).map_err(db_err)?;
+		let params_vec: Vec<&dyn rusqlite::ToSql> =
+			xs.iter().map(|x| x as &dyn rusqlite::ToSql).collect();
+		let rows = stmt
+			.query_map(params_vec.as_slice(), |row| {
+				Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+			})
+			.map_err(db_err)?
+			.collect::<Result<_, _>>()
+			.map_err(db_err)?;
+		Ok(rows)
+	}
+
+	/// Apply a received sync payload: insert content rows then pointer rows.
+	///
+	/// Uses `INSERT OR IGNORE` throughout — both content and points tables
+	/// deduplicate by their unique constraints, so this is idempotent and
+	/// safe to replay.  Also cascades new pointers into the hot manifold.
+	///
+	/// Returns the number of new pointer rows actually inserted.
+	pub fn apply_sync_delta(
+		&self,
+		rows: &[(i64, String, String)],   // (timestamp_ms, y, x)
+		content: &[(String, String)],     // (x, z)
+	) -> io::Result<usize> {
+		for (x, z) in content {
+			self.conn.execute(
+				"INSERT OR IGNORE INTO content (x, z) VALUES (?1, ?2)",
+				params![x, z],
+			).map_err(db_err)?;
+		}
+		let mut accepted = 0usize;
+		for (ts, y, x) in rows {
+			let n = self.conn.execute(
+				"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+				params![ts, y, x],
+			).map_err(db_err)?;
+			accepted += n;
+			if n > 0 {
+				self.hot_push(y, x);
+			}
+		}
+		Ok(accepted)
+	}
+
 	/// O(1) search: return up to `limit` x values most recently seen under `y_prefix`.
 	///
 	/// Queries the ephemeral hot manifold — no SQLite round-trip.  Falls back to

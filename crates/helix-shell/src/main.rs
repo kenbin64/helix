@@ -13,6 +13,7 @@ use helix_eval::{evaluate, Choice};
 use helix_ledger::{ConnectionRecord, LocalLedger, SearchHit};
 use helix_provenance::{AnchorStatus, ProvenanceStore};
 use helix_publish::{BlueskyAdapter, ConnectedAccount, compute_huid, MastodonAdapter, Platform, PublishRequest, PublisherAdapter, TOKEN_REFRESH_SLACK_MS};
+use helix_sync::{parse_qr_target, push_delta, SyncServer};
 
 fn main() {
     if let Err(e) = run() {
@@ -434,6 +435,7 @@ fn run() -> Result<(), String> {
         }
         "evaluate" => cmd_evaluate(args),
         "traverse" => cmd_traverse(args),
+        "sync" => cmd_sync(args),
         other => Err(format!("unknown command: {other}")),
     }
 }
@@ -552,6 +554,60 @@ fn cmd_traverse(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+// ── sync command ──────────────────────────────────────────────────────────────
+
+fn cmd_sync(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    // sync listen  [--vault <dir>] [--port <n>]
+    // sync push    <qr_json>  [--vault <dir>] [--since <timestamp_ms>]
+    let sub = args.next().ok_or_else(|| {
+        "sync requires a sub-command: listen | push <qr_json>".to_string()
+    })?;
+
+    match sub.as_str() {
+        "listen" => {
+            let opts = parse_common_flags(args.collect())?;
+            let ledger = open_ledger(&opts.vault)?;
+            let vault_root = ledger.root().to_path_buf();
+            let cid_salt   = *ledger.cid_salt();
+            drop(ledger);
+            let server = SyncServer::bind().map_err(|e| e.to_string())?;
+            let json = server.qr_json().map_err(|e| e.to_string())?;
+            let ascii = server.qr_ascii().map_err(|e| e.to_string())?;
+            println!("{ascii}");
+            println!("QR payload (paste to `sync push`):  {json}");
+            println!("listening on port {} — waiting for peer push...", server.port());
+            let accepted = server.serve_one(vault_root, cid_salt).map_err(|e| e.to_string())?;
+            println!("sync complete — {accepted} new pointer rows accepted");
+            Ok(())
+        }
+        "push" => {
+            let qr_json = args.next().ok_or_else(|| {
+                "sync push requires <qr_json> argument".to_string()
+            })?;
+            let remaining: Vec<String> = args.collect();
+            let mut since_ms: i64 = 0;
+            let mut common_args: Vec<String> = Vec::new();
+            let mut iter = remaining.into_iter().peekable();
+            while let Some(arg) = iter.next() {
+                if arg == "--since" {
+                    let v = iter.next().ok_or("--since requires a value")?;
+                    since_ms = v.parse::<i64>()
+                        .map_err(|_| format!("invalid --since value: {v}"))?;
+                } else {
+                    common_args.push(arg);
+                }
+            }
+            let opts = parse_common_flags(common_args)?;
+            let ledger = open_ledger(&opts.vault)?;
+            let target = parse_qr_target(&qr_json).map_err(|e| e.to_string())?;
+            let accepted = push_delta(&target, &ledger, since_ms).map_err(|e| e.to_string())?;
+            println!("pushed {accepted} pointer rows to peer");
+            Ok(())
+        }
+        other => Err(format!("unknown sync sub-command: {other} (use listen or push)")),
+    }
 }
 
 fn make_snippet_short(z: &str) -> String {

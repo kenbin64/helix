@@ -8,6 +8,7 @@ members = [
     "crates/helix-publish",
     "crates/helix-ingest",
     "crates/helix-provenance",
+    "crates/helix-sync",
     "crates/helix-shell",
 ]
 
