@@ -21,10 +21,12 @@
 #![doc(html_root_url = "https://docs.rs/helix-ledger/0.1.0")]
 
 use std::collections::HashMap;
+use std::collections::VecDeque;
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection};
@@ -112,6 +114,11 @@ pub struct LocalLedger {
 	conn: Connection,
 	/// Per-vault salt used when computing salted blake3 CIDs (§3.2).
 	cid_salt: [u8; 32],
+	/// Ephemeral search projection: y_prefix → recent x values (most-recent first).
+	/// Rebuilt from SQLite on open; never persisted. Always rebuildable from `points`.
+	hot: Mutex<HashMap<String, VecDeque<String>>>,
+	/// Max entries per prefix bucket in the hot manifold.
+	hot_cap: usize,
 }
 
 impl fmt::Debug for LocalLedger {
@@ -157,12 +164,20 @@ impl LocalLedger {
 				.map_err(db_err)?;
 		}
 
-		conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
-			.map_err(db_err)?;
+		conn.execute_batch(
+			"PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; \
+			 PRAGMA cache_size = -65536; PRAGMA mmap_size = 134217728;",
+		).map_err(db_err)?;
 
 		create_schema(&conn)?;
 
-		let ledger = Self { root, conn, cid_salt };
+		let ledger = Self {
+			root,
+			conn,
+			cid_salt,
+			hot: Mutex::new(HashMap::new()),
+			hot_cap: 10_000,
+		};
 
 		// ── Legacy migration: entries.log ────────────────────────────────────
 		{
@@ -202,6 +217,8 @@ impl LocalLedger {
 			}
 		}
 
+		ledger.rebuild_hot();
+
 		Ok(ledger)
 	}
 
@@ -239,9 +256,10 @@ impl LocalLedger {
 			params![&cid, &text],
 		).map_err(db_err)?;
 		self.conn.execute(
-			"INSERT INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+			"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
 			params![timestamp_ms as i64, &source, &cid],
 		).map_err(db_err)?;
+		self.hot_push(&source, &cid);
 		Ok(LedgerEntry { timestamp_ms, cid, source, text })
 	}
 
@@ -452,38 +470,60 @@ impl LocalLedger {
 
 		match mode {
 			TraversalMode::Congregate => {
-				for hop in 1..=depth {
-					let prev_x: Vec<String> = activated
-						.iter()
-						.filter(|(_, _, h)| *h == hop - 1)
-						.map(|(x, _, _)| x.clone())
-						.collect();
-
-					'cong: for x_val in &prev_x {
-						let mut nbr = self.conn.prepare(
-							"SELECT DISTINCT p2.x, c.z \
-							 FROM points p1 \
-							 JOIN points p2 ON p2.y = p1.y AND p2.x != ?1 \
-							 JOIN content c ON c.x = p2.x \
-							 WHERE p1.x = ?1",
-						).map_err(db_err)?;
-						let neighbors: Vec<(String, String)> = nbr
-							.query_map(params![x_val], |row| {
-								Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-							})
-							.map_err(db_err)?
-							.collect::<Result<_, _>>()
-							.map_err(db_err)?;
-						for (nx, nz) in neighbors {
-							if !activated.iter().any(|(ax, _, _)| *ax == nx) {
-								activated.push((nx, nz, hop));
-							}
-							if activated.len() >= limit {
-								break 'cong;
-							}
-						}
-					}
-				}
+				// Single recursive CTE replaces the N+1 Rust loop.
+				// Starts from FTS5-seeded x values, follows shared y-lenses
+				// outward up to `depth` hops, deduplicates by x, orders by
+				// minimum hop distance.
+				let seed_list: Vec<String> =
+					seeds.iter().map(|(x, _)| x.clone()).collect();
+				let placeholders: String = seed_list
+					.iter()
+					.enumerate()
+					.map(|(i, _)| format!("?{}", i + 1))
+					.collect::<Vec<_>>()
+					.join(", ");
+				let sql = format!(
+					"WITH RECURSIVE activated(x, hop) AS (\
+					    SELECT x, 0 FROM content WHERE x IN ({placeholders})\
+					    UNION\
+					    SELECT p2.x, a.hop + 1\
+					    FROM activated a\
+					    JOIN points p1 ON p1.x = a.x\
+					    JOIN points p2 ON p2.y = p1.y AND p2.x != a.x\
+					    WHERE a.hop < ?{depth_param}\
+					)\
+					SELECT c.x, c.z, MIN(a.hop) AS distance\
+					FROM activated a\
+					JOIN content c ON c.x = a.x\
+					GROUP BY c.x\
+					ORDER BY distance\
+					LIMIT ?{limit_param}",
+					placeholders = placeholders,
+					depth_param = seed_list.len() + 1,
+					limit_param = seed_list.len() + 2,
+				);
+				let mut stmt = self.conn.prepare(&sql).map_err(db_err)?;
+				// Bind seed x values, then depth, then limit.
+				let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = seed_list
+					.iter()
+					.map(|x| -> Box<dyn rusqlite::ToSql> { Box::new(x.clone()) })
+					.collect();
+				params_vec.push(Box::new(depth as i64));
+				params_vec.push(Box::new(limit as i64));
+				let param_refs: Vec<&dyn rusqlite::ToSql> =
+					params_vec.iter().map(|b| b.as_ref()).collect();
+				let cte_rows: Vec<(String, String, usize)> = stmt
+					.query_map(param_refs.as_slice(), |row| {
+						Ok((
+							row.get::<_, String>(0)?,
+							row.get::<_, String>(1)?,
+							row.get::<_, i64>(2)? as usize,
+						))
+					})
+					.map_err(db_err)?
+					.collect::<Result<_, _>>()
+					.map_err(db_err)?;
+				activated = cte_rows;
 			}
 			TraversalMode::Bloom => {
 				'bloom: for (seed_x, _, _) in activated.clone() {
@@ -576,7 +616,80 @@ impl LocalLedger {
 		}
 
 		result.sort_by_key(|ip| ip.hop);
+
+		// Promote traversed nodes into hot manifold (cold → hot path).
+		for ip in &result {
+			self.hot_push(&ip.y_invoked, &ip.x);
+		}
+
 		Ok(result)
+	}
+	/// O(1) search: return up to `limit` x values most recently seen under `y_prefix`.
+	///
+	/// Queries the ephemeral hot manifold — no SQLite round-trip.  Falls back to
+	/// an empty vec if the prefix has not been warmed yet (cold start before
+	/// `rebuild_hot` completes or an unseen prefix).
+	pub fn hot_search(&self, y_prefix: &str, limit: usize) -> Vec<String> {
+		let hot = self.hot.lock().expect("hot manifold poisoned");
+		hot.get(y_prefix)
+			.map(|dq| dq.iter().take(limit).cloned().collect())
+			.unwrap_or_default()
+	}
+
+	/// Cascade `x` into the hot manifold at every y-namespace prefix level.
+	///
+	/// For `y = "social://bluesky/alice/post/abc"` this pushes `x` into:
+	/// `"social://bluesky/alice/post/"`, `"social://bluesky/alice/"`,
+	/// `"social://bluesky/"`, `"social:"`.
+	/// Cost: O(namespace_depth) ≤ 5 per ingest.
+	fn hot_push(&self, y: &str, x: &str) {
+		let mut hot = self.hot.lock().expect("hot manifold poisoned");
+		let mut cursor = y.to_string();
+		loop {
+			let prefix = y_namespace_prefix(&cursor);
+			let bucket = hot.entry(prefix.clone()).or_insert_with(VecDeque::new);
+			// Skip if x is already the front (duplicate ingest guard).
+			if bucket.front().map(|f| f.as_str()) != Some(x) {
+				bucket.push_front(x.to_string());
+				if bucket.len() > self.hot_cap {
+					bucket.pop_back();
+				}
+			}
+			if prefix == cursor || prefix.is_empty() {
+				break;
+			}
+			cursor = prefix;
+		}
+	}
+
+	/// Rebuild the hot manifold from the most recent 50 000 pointer rows.
+	///
+	/// Called once at ledger open.  Always safe to call again — it simply
+	/// replaces the in-memory projection with a fresh replay from the
+	/// immutable `points` table.
+	fn rebuild_hot(&self) {
+		let rows: Vec<(String, String)> = {
+			let mut stmt = match self.conn.prepare(
+				"SELECT y, x FROM points ORDER BY timestamp_ms DESC LIMIT 50000",
+			) {
+				Ok(s) => s,
+				Err(_) => return,
+			};
+			stmt.query_map([], |row| {
+				Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+			})
+			.and_then(|mapped| mapped.collect::<Result<Vec<_>, _>>())
+			.unwrap_or_default()
+		};
+		// Clear current projection before replay.
+		{
+			let mut hot = self.hot.lock().expect("hot manifold poisoned");
+			hot.clear();
+		}
+		// Rows come newest-first; push in order so newest lands at front.
+		for (y, x) in rows {
+			self.hot_push(&y, &x);
+		}
 	}
 }
 
@@ -629,7 +742,11 @@ fn create_schema(conn: &Connection) -> io::Result<()> {
 		 CREATE TABLE IF NOT EXISTS lenses (
 		     y  TEXT PRIMARY KEY,
 		     z  TEXT NOT NULL
-		 );"
+		 );
+		 -- Indexes for O(log n) pointer lookups and (y,x) deduplication.
+		 CREATE UNIQUE INDEX IF NOT EXISTS points_yx ON points(y, x);
+		 CREATE INDEX        IF NOT EXISTS points_y  ON points(y);
+		 CREATE INDEX        IF NOT EXISTS points_x  ON points(x);"
 	).map_err(db_err)
 }
 
