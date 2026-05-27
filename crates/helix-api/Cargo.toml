@@ -1,0 +1,16 @@
+[package]
+name = "helix-api"
+description = "Dimensional programming API for HELIX — work with objects at the right level without knowing the geometry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+helix-ledger = { path = "../helix-ledger" }
+helix-core    = { path = "../helix-core" }
+
+[lints]
+workspace = true

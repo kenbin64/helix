@@ -25,6 +25,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use helix_publish::Platform;
 
+pub mod dimensional;
+pub use dimensional::{DimensionalLevel, Pivot, collapse_cycle};
+
 /// Storage mode for archived social records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveMode {

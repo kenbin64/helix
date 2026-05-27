@@ -285,8 +285,22 @@ export class ManifoldSurface {
   // ── Initialisation ──────────────────────────────────────────────────────────
 
   _init() {
-    const gl = this._glc.getContext('webgl2', { antialias: true, alpha: false, depth: false });
-    if (!gl) { this._showFallback(); return; }
+    // Try progressively relaxed options — some WebView2 / GPU driver combos
+    // reject alpha:false or antialias but will honour a bare context request.
+    let gl = this._glc.getContext('webgl2', { antialias: true, alpha: false, depth: false, failIfMajorPerformanceCaveat: false });
+    if (!gl) gl = this._glc.getContext('webgl2', { failIfMajorPerformanceCaveat: false });
+    if (!gl) gl = this._glc.getContext('webgl2');
+    if (!gl) {
+      // Diagnose: test a fresh canvas so we don't collide with this one
+      const probe = document.createElement('canvas');
+      const hasGL1 = !!probe.getContext('webgl');
+      const hasGL2 = !!probe.getContext('webgl2');
+      console.error('[helix manifold] WebGL2 unavailable. webgl:', hasGL1, 'webgl2:', hasGL2,
+        'renderer:', (probe.getContext('webgl')?.getParameter(probe.getContext('webgl')?.RENDERER) ?? 'n/a'));
+      document.title = `HELIX [WebGL2:${hasGL2 ? 'ok' : 'NO'} WebGL1:${hasGL1 ? 'ok' : 'NO'}]`;
+      this._showFallback();
+      return;
+    }
     this._gl = gl;
     this._lbctx = this._lbc.getContext('2d');
 

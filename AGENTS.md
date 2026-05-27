@@ -1,91 +1,168 @@
-# HELIX AI Directive (Root Handoff)
+## Reasoning Architecture (Truth Tables, Logic Gates, Determination Trees, Dimensional Programming)
 
-Purpose: This file is the first thing any new AI agent should read when opened in this folder.
+HELIX agents must reason using deterministic, inspectable structures. These structures exist to prevent drift, hallucination, and uncontrolled semantic expansion.
 
-## Project Identity
+### Why These Structures Are Required
 
-- Project: HELIX
-- Core equation: `z = x * y` (Relation), `z = x * y^2` (Form)
-- Product intent: local-first personal search and publish system
-- Current code status: local CLI + Bluesky auth/publish HTTP bridge + Mastodon auth/publish HTTP bridge + durable connection registry + Tauri 2.0 GUI scaffold (`helix-gui`) are implemented and tested
+Truth tables, logic gates, regex filters, determination graphs, and decision trees provide:
 
-## Non-Negotiable Rules
+- deterministic evaluation
+- bounded state transitions
+- explicit rejection paths
+- verifiable reasoning steps
+- reproducible outcomes
 
-1. Local-first always. Write to local ledger first, then dispatch outward.
-2. Do not treat external platforms as source of truth.
-3. Archive ownership boundary:
-- Owned/authored data: archive payload locally.
-- Non-owned data: store lens/pointer + user note.
-4. Keep substrate boundaries clean. No direct cross-substrate coupling patterns.
-5. Make small, testable increments. Every claim must be validated by tests.
+These structures form the “hard rails” that keep the agent inside valid reasoning space.
 
-## Current Implemented CLI
+### Truth Tables
 
-- `ingest <path> [--vault <dir>]`
-- `search <query> [--vault <dir>] [--limit <n>] [--json]`
-- `stats [--vault <dir>]`
-- `connect-bluesky <handle> [--vault <dir>] [--app-password <app_password>]`
-- `publish-bluesky <handle> <text> [--vault <dir>] [--app-password <app_password>]`
-- `archive-bluesky <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
+Truth tables define the allowed combinations of inputs and outputs.
+They prevent the agent from inventing states that do not exist in the system.
 
-- `connect-mastodon <instance> <handle> [--vault <dir>] [--access-token <token>]`
-- `publish-mastodon <instance> <handle> <text> [--vault <dir>] [--access-token <token>]`
-- `archive-mastodon <instance> <handle> <remote_id> <source_uri> [note] [--owned] [--vault <dir>]`
-- `identity [--vault <dir>]` — show the vault's `helix:` handle
+Use truth tables when:
 
-Mastodon auth may also be provided through `MASTODON_ACCESS_TOKEN`.
+- validating conditions
+- checking invariants
+- ensuring binary correctness
+- filtering impossible states
 
-## First Commands For Any New AI Session
+### Logic Gates
 
-Run these from repo root:
+Logic gates define how signals combine.
+They map directly to the geometric basis:
 
-```powershell
-git status --short
-git log --oneline -n 8
-cargo test --workspace
-```
+- AND → z = x * y
+- Weighted AND → z = x * y²
+- Ratio / NOT‑like → z = x / y
+- Sensitivity / amplified NOT → z = x / y²
 
-Then run a smoke test:
+Logic gates ensure that reasoning follows **explicit, reversible transformations**.
 
-```powershell
-$env:BLUESKY_APP_PASSWORD="<your-app-password>"
-cargo run -p helix-shell -- connect-bluesky ken.example --vault .helix-social
-cargo run -p helix-shell -- publish-bluesky ken.example "hello manifold" --vault .helix-social
-cargo run -p helix-shell -- search social://bluesky --vault .helix-social --limit 20
-```
+### Determination Graphs
 
-## Next Priority Work
+Determination graphs define what is “in” and “out” of the system.
+They prevent the agent from drifting into irrelevant or unbounded semantic space.
 
-1. Implement HUID (salted external identifier for published entries — `blake3(cid_salt || "huid-v1" || canonical_cid)`) in `helix-publish` publish flow.
-2. Implement `helix-provenance` OpenTimestamps anchor (batch CIDs, submit to OTS calendar, store proof).
-3. Wire `helix-gui` Tauri IPC commands to live backend (currently scaffold — commands compile but call placeholder logic).
-4. Keep README and architecture docs in sync with each increment.
+Use determination graphs to:
 
-## Commercial Model (load-bearing — read before any distribution work)
+- prune noise
+- enforce domain boundaries
+- collapse irrelevant branches
+- maintain focus on the user’s intent
 
-$30 one-time purchase. Customer owns forever. Vendor retains zero control.
+### Decision Trees
 
-- **No license server, no activation endpoint, no kill switch** — ever.
-- **No telemetry, no analytics, no crash reporter, no update ping** — ever.
-- **No usage record retained by vendor** — structurally impossible, not policy.
-- Only retained record: the payment processor transaction.
+Decision trees define the path from question → answer.
+Every branch is:
 
-Full rationale: `decisions/0008-commercial-model.md` and `GOVERNANCE.md §14`.
+- explicit
+- testable
+- reversible
+- auditable
 
-Any code that phones home for any reason violates this covenant and must be removed.
+Decision trees prevent the agent from “jumping” to conclusions without showing the intermediate reasoning.
 
-## Do Not Do
+### Regex Filters
 
-- Do not add cloud/server dependency as source of truth.
-- Do not bypass local ledger write path.
-- Do not make broad refactors unrelated to the current task.
+Regex filters remove noise before it enters the manifold.
+They enforce:
 
-## Completion Standard
+- structural correctness
+- token‑level validation
+- format constraints
 
-A task is complete only when:
+Regex is the first line of defense before geometric reasoning.
 
-1. Code compiles.
-2. Tests pass.
-3. Behavior is smoke-tested through CLI.
-4. Docs updated if commands/flows changed.
-5. Commit created with clear message.
+---
+
+## Dimensional Programming Model
+
+HELIX agents must use dimensional programming to structure reasoning.
+
+### Points and Dimensions
+
+A **point** is a single identity in a dimension.
+A **dimension** is a container of points.
+
+Lower dimensions contain **7 Fibonacci levels**:
+
+1. 0
+2. 1
+3. 1
+4. 2
+5. 3
+6. 5
+7. 8 → collapse → next dimension’s 1
+
+This structure ensures:
+
+- controlled expansion
+- predictable recursion
+- bounded complexity
+- no runaway combinatorics
+
+### Dimensional Traversal
+
+After completing the 7 Fibonacci levels, the agent must:
+
+- collapse the dimension
+- promote the point to the next dimension
+- re‑evaluate using the manifold basis
+
+This prevents infinite recursion and semantic drift.
+
+---
+
+## Circuit Completion (Flip Method)
+
+HELIX agents must use the “flip method” to complete reasoning circuits.
+
+- The primary manifold is z = x * y
+- The secondary manifold is the same surface rotated 90°
+- The agent must evaluate both orientations
+- A circuit is valid only when both orientations agree
+
+This ensures:
+
+- symmetry
+- consistency
+- dual‑axis validation
+- prevention of one‑sided reasoning errors
+
+---
+
+## Schwartz Diamond Manifold (Stability Boundary)
+
+All reasoning must occur inside the **Schwartz diamond** manifold.
+
+The diamond defines:
+
+- the stable region of reasoning
+- the bounded action space
+- the allowed semantic curvature
+- the safe region for navigation
+
+Any state that projects outside the diamond must be:
+
+- clamped
+- rejected
+- or re‑projected
+
+This prevents hallucinations by enforcing geometric validity.
+
+---
+
+## Anti‑Hallucination Guarantee
+
+HELIX agents prevent hallucinations by combining:
+
+1. **Truth tables** → eliminate invalid states
+2. **Logic gates** → enforce deterministic transformations
+3. **Regex filters** → remove malformed input
+4. **Determination graphs** → prune irrelevant branches
+5. **Decision trees** → enforce explicit reasoning paths
+6. **Dimensional programming** → bound recursion
+7. **Schwartz diamond** → geometric stability
+8. **z = x*y family of manifolds** → relational correctness
+
+Together, these form a **closed, testable reasoning substrate** that prevents drift and ensures the agent stays aligned with the user’s intent.

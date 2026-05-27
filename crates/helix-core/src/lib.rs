@@ -767,4 +767,146 @@ mod tests {
         let sig = form_signal(Coord(2.0), Coord(3.0));
         assert_eq!(sig.z, Coord(18.0)); // 2 * 9 = 18
     }
+
+    // ── 90° rotation tests ────────────────────────────────────────────────────
+    //
+    // A 90° CCW rotation: (x, y) → (−y, x).
+    //
+    // Relation surface (z = x·y):
+    //   z_rot = (−y)·x = −xy = −z_std
+    //   The rotation is a pure sign inversion. This is EXACTLY what
+    //   QuarterTurnOutOfPhase encodes — the output flips, so the gate opens.
+    //
+    // Form surface (z = x·y²):
+    //   z_rot = (−y)·(x²) = −x²y  ≠  −x·y² = −z_std  (unless x = y)
+    //   The surface shape changes under rotation, not just its sign.
+    //   This is why Form is orientation-dependent: the lock requires the
+    //   key to arrive in-phase or the circuit topology is fundamentally
+    //   different, not merely negated.
+
+    fn rotate_90_ccw(x: f64, y: f64) -> (f64, f64) {
+        (-y, x)
+    }
+
+    #[test]
+    fn relation_rotation_90_negates_z() {
+        // For ALL (x, y): z_rot = step(−y, x, Relation) = −step(x, y, Relation).
+        let cases = [(3.0f64, 4.0), (0.0, 1.0), (1.0, 0.0), (-2.0, 5.0), (1.0, 1.0)];
+        for (x, y) in cases {
+            let z_std = step(Coord(x), Coord(y), Surface::Relation).0;
+            let (xr, yr) = rotate_90_ccw(x, y);
+            let z_rot = step(Coord(xr), Coord(yr), Surface::Relation).0;
+            assert!(
+                (z_rot - (-z_std)).abs() < 1e-12,
+                "x={x}, y={y}: z_rot={z_rot} expected {}", -z_std
+            );
+        }
+    }
+
+    #[test]
+    fn form_rotation_90_is_not_simple_negation() {
+        // For Form surface, z_rot = −x²y which differs from −z_std = −xy²
+        // whenever x ≠ y.  Pick a case where x ≠ y and confirm the difference.
+        let (x, y) = (2.0f64, 3.0);
+        let z_std = step(Coord(x), Coord(y), Surface::Form).0; // 2·9 = 18
+        let (xr, yr) = rotate_90_ccw(x, y);                    // (−3, 2)
+        let z_rot = step(Coord(xr), Coord(yr), Surface::Form).0; // (−3)·4 = −12
+        let expected_if_simple_negation = -z_std; // −18
+        // z_rot = −12, not −18 → rotation ≠ simple negation
+        assert!(
+            (z_rot - expected_if_simple_negation).abs() > 1e-6,
+            "Form rotation should differ from simple negation when x ≠ y"
+        );
+        // Exact expected value: (−y)·x² = (−3)·4 = −12
+        assert!((z_rot - (-12.0)).abs() < 1e-12, "z_rot expected −12, got {z_rot}");
+    }
+
+    #[test]
+    fn form_rotation_90_equals_negation_when_x_equals_y() {
+        // Special case: x = y → z_std = x·x² = x³; z_rot = (−x)·x² = −x³ = −z_std.
+        let x = 2.0f64;
+        let y = x;
+        let z_std = step(Coord(x), Coord(y), Surface::Form).0;
+        let (xr, yr) = rotate_90_ccw(x, y);
+        let z_rot = step(Coord(xr), Coord(yr), Surface::Form).0;
+        assert!(
+            (z_rot - (-z_std)).abs() < 1e-12,
+            "When x=y, Form rotation is simple negation: {z_rot} vs {}", -z_std
+        );
+    }
+
+    #[test]
+    fn out_of_phase_is_the_circuit_encoding_of_90_rotation() {
+        // QuarterTurnOutOfPhase represents the sign-inverted (90°-rotated) phase.
+        // The gate opens because the surfaces are no longer in constructive alignment.
+        let eval_aligned = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::Full,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        let eval_rotated = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::Full,
+            true,
+            PhaseRelation::QuarterTurnOutOfPhase,
+        );
+        // Aligned → locked (flow admitted)
+        assert_eq!(eval_aligned.gate, GateState::Locked);
+        assert!(eval_aligned.ops.contains(&CircuitOp::Multiply));
+        // 90° rotated → open (z-inversion blocks constructive gate)
+        assert_eq!(eval_rotated.gate, GateState::Open);
+        assert!(eval_rotated.ops.is_empty());
+    }
+
+    // ── Known gate truth table emulation ─────────────────────────────────────
+
+    #[test]
+    fn relation_surface_boolean_domain_emulates_and_gate() {
+        // z = x·y on {0, 1} is identical to the AND truth table.
+        let and_truth = [(0.0f64, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 1.0)];
+        for (x, y, expected) in and_truth {
+            let z = step(Coord(x), Coord(y), Surface::Relation).0;
+            assert!((z - expected).abs() < 1e-12, "AND({x},{y}): got {z}, expected {expected}");
+        }
+    }
+
+    #[test]
+    fn relation_surface_with_additive_circuit_emulates_xor_gate() {
+        // The additive gate (SingleLine topology, in-phase) admits Add/Subtract.
+        // XOR = x + y − 2xy.  Verify the formula and the topology admit it.
+        let xor_truth = [(0.0f64, 0.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 1.0), (1.0, 1.0, 0.0)];
+        let circuit = evaluate_circuit_topology(
+            AxisConnectivity::SingleLine,
+            AxisConnectivity::None,
+            true,
+            PhaseRelation::QuarterTurnInPhase,
+        );
+        assert_eq!(circuit.gate, GateState::Locked);
+        assert!(circuit.ops.contains(&CircuitOp::Add));
+        assert!(circuit.ops.contains(&CircuitOp::Subtract));
+
+        for (x, y, expected) in xor_truth {
+            // XOR via Relation surface: x + y − 2·step(x, y, Relation)
+            let z_and = step(Coord(x), Coord(y), Surface::Relation).0;
+            let z_xor = x + y - 2.0 * z_and;
+            assert!((z_xor - expected).abs() < 1e-12, "XOR({x},{y}): got {z_xor}, expected {expected}");
+        }
+    }
+
+    #[test]
+    fn out_of_phase_rotation_blocks_all_gate_output_emulating_nand_denial() {
+        // When the 90° flip (OutOfPhase) opens the gate, no operation is admitted.
+        // This is the structural denial that corresponds to NAND/NOR behavior:
+        // the gate itself is the inverter — by refusing to let the AND value through.
+        let eval = evaluate_circuit_topology(
+            AxisConnectivity::Full,
+            AxisConnectivity::Full,
+            true,
+            PhaseRelation::QuarterTurnOutOfPhase,
+        );
+        assert_eq!(eval.gate, GateState::Open, "90° flip must open gate (NAND structural denial)");
+        assert!(eval.ops.is_empty(), "no ops admitted when gate is open");
+    }
 }
+

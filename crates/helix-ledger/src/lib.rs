@@ -680,9 +680,9 @@ impl LocalLedger {
 		// Step 1: FTS5 seed — activated content nodes at hop 0
 		let mut stmt = self.conn.prepare(
 			"SELECT c.x, c.z \
-			 FROM content_fts f \
-			 JOIN content c ON c.rowid = f.rowid \
-			 WHERE f MATCH ?1 \
+			 FROM content_fts \
+			 JOIN content c ON c.rowid = content_fts.rowid \
+			 WHERE content_fts MATCH ?1 \
 			 LIMIT ?2",
 		).map_err(db_err)?;
 		let seeds: Vec<(String, String)> = stmt
@@ -716,20 +716,20 @@ impl LocalLedger {
 					.collect::<Vec<_>>()
 					.join(", ");
 				let sql = format!(
-					"WITH RECURSIVE activated(x, hop) AS (\
-					    SELECT x, 0 FROM content WHERE x IN ({placeholders})\
-					    UNION\
-					    SELECT p2.x, a.hop + 1\
-					    FROM activated a\
-					    JOIN points p1 ON p1.x = a.x\
-					    JOIN points p2 ON p2.y = p1.y AND p2.x != a.x\
-					    WHERE a.hop < ?{depth_param}\
-					)\
-					SELECT c.x, c.z, MIN(a.hop) AS distance\
-					FROM activated a\
-					JOIN content c ON c.x = a.x\
-					GROUP BY c.x\
-					ORDER BY distance\
+					"WITH RECURSIVE activated(x, hop) AS ( \
+					    SELECT x, 0 FROM content WHERE x IN ({placeholders}) \
+					    UNION \
+					    SELECT p2.x, a.hop + 1 \
+					    FROM activated a \
+					    JOIN points p1 ON p1.x = a.x \
+					    JOIN points p2 ON p2.y = p1.y AND p2.x != a.x \
+					    WHERE a.hop < ?{depth_param} \
+					) \
+					SELECT c.x, c.z, MIN(a.hop) AS distance \
+					FROM activated a \
+					JOIN content c ON c.x = a.x \
+					GROUP BY c.x \
+					ORDER BY distance \
 					LIMIT ?{limit_param}",
 					placeholders = placeholders,
 					depth_param = seed_list.len() + 1,
