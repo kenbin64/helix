@@ -157,18 +157,25 @@ function parseSegs(source) {
     .slice(0, 4);
 }
 
-function sourceHome(source, cid) {
-  const segs = parseSegs(source);
-  const cx = segs[0] ? segCoord(segs[0], 0) : 0;
-  const cy = segs[1] ? segCoord(segs[1], 1) : 0;
-  const cz = segs[2] ? segCoord(segs[2], 2) : 0;
+// Home coordinates from three consecutive path segments starting at dimension `d`.
+// As you cross deeper (d grows), a segment that was a back axis becomes the front
+// axis: this is the literal z -> x dimensional crossing.
+function homeAtDepth(segs, cid, d) {
+  const s0 = segs[d], s1 = segs[d + 1], s2 = segs[d + 2];
+  const cx = s0 ? segCoord(s0, 0) : 0;
+  const cy = s1 ? segCoord(s1, 1) : 0;
+  const cz = s2 ? segCoord(s2, 2) : 0;
   // Per-node jitter so same-source nodes don't stack exactly
-  const j = djb2(cid || source);
+  const j = djb2(cid || segs.join('/'));
   return [
     cx + ((j & 0x3f) - 32) * 0.75,
     cy + (((j >> 6) & 0x3f) - 32) * 0.75,
     cz + (((j >> 12) & 0x1f) - 16) * 0.55,
   ];
+}
+
+function sourceHome(source, cid) {
+  return homeAtDepth(parseSegs(source), cid, 0);
 }
 
 // Namespace → RGB (0–1 range)
@@ -221,6 +228,8 @@ export class ManifoldSurface {
     this._drag = false; this._dragTheta = 0; this._dragPhi = 0;
     this._dragX = 0; this._dragY = 0; this._dragMoved = false;
     this._hov = -1; this._sel = -1;
+    this._dim = 0;          // current dimensional depth — which segment maps to the x axis
+    this._crossPath = [];   // segments crossed into; the breadcrumb of z -> x descents
     this._onNodeSelectCb = null;
 
     // Pending updates (SAMPLE queue)
@@ -325,6 +334,8 @@ export class ManifoldSurface {
     // mouseup on window so drag releases even when cursor leaves canvas
     this._boundUp = e => this._onUp(e);
     window.addEventListener('mouseup', this._boundUp);
+    // Right-click ascends a dimension (cross out) — the crossing is reversible
+    this._glc.addEventListener('contextmenu', e => { e.preventDefault(); this._crossOut(); });
 
     this._rafId = requestAnimationFrame(ts => this._frame(ts));
   }
@@ -553,6 +564,57 @@ export class ManifoldSurface {
       this._cam.rT = Math.max(18, Math.min(65, 14 + inSet.length * 1.4));
     }
     if (this._onFolderExplodeCb) this._onFolderExplodeCb(inSet);
+  }
+
+  // ── Dimensional crossing (z -> x) ───────────────────────────────────────────
+  // The header contract: selecting a node crosses a dimension. The segment it lives
+  // in becomes the container, the NEXT segment becomes the new primary axis, the
+  // field reorganises, and the camera traverses smoothly (the 1-0-1 bridge: lerp,
+  // never snap). Reversible: _crossOut ascends back up.
+
+  _flyTo(pos) {
+    this._cam.focalT = v3.cp(pos);
+    this._cam.rT = Math.max(20, this._cam.rT * 0.55);
+    this._cam.thetaT += 0.08;  // slight orbit for depth cue
+  }
+
+  _crossInto(n) {
+    // Oracle and folder nodes carry no path sub-dimension to cross into.
+    if (n.type === 'oracle' || n.type === 'folder') { this._flyTo(n.pos); return; }
+    const d = this._dim;
+    // Need a current segment to enter, and a next one to spread the new field by.
+    if (n.segs[d] === undefined || n.segs[d + 1] === undefined) { this._flyTo(n.pos); return; }
+    this._crossPath.push(n.segs[d]);
+    this._dim = d + 1;
+    this._reproject();
+  }
+
+  _crossOut() {
+    if (!this._crossPath.length) return;
+    this._crossPath.pop();
+    this._dim = Math.max(0, this._dim - 1);
+    this._reproject();
+  }
+
+  // Recompute homes at the current depth: nodes inside the crossed container come
+  // into the field (their back segment is now the front axis); the rest fade out.
+  // Camera flies to the new container centroid; the force sim carries the bridge.
+  _reproject() {
+    const d = this._dim, path = this._crossPath;
+    let count = 0, cx = 0, cy = 0, cz = 0;
+    for (const node of this._nodes) {
+      if (node.type === 'oracle' || node.type === 'folder') continue;
+      const inContainer = path.every((p, k) => node.segs[k] === p);
+      if (!inContainer) { node.relevance = 0; continue; }
+      node.home = homeAtDepth(node.segs, node.id, d);
+      if (node.relevance < 0.35) node.relevance = 0.35;
+      count++; cx += node.home[0]; cy += node.home[1]; cz += node.home[2];
+    }
+    if (count > 0) {
+      this._cam.focalT = [cx / count, cy / count, cz / count];
+      this._cam.rT = Math.max(30, Math.min(110, 35 + Math.sqrt(count) * 6));
+    }
+    this._rebuildEdges();
   }
 
   _ingestOracle(ans) {
@@ -786,6 +848,18 @@ export class ManifoldSurface {
   _drawLabels(vp) {
     const ctx = this._lbctx; if (!ctx) return;
     ctx.clearRect(0, 0, this._w, this._h);
+
+    // Dimensional breadcrumb — where the crossings have taken you (z -> x descents)
+    if (this._crossPath.length) {
+      ctx.textAlign = 'left';
+      ctx.font = '11px system-ui,sans-serif';
+      ctx.fillStyle = 'rgba(127,255,207,0.85)';
+      ctx.fillText('◈ ' + this._crossPath.join('  ›  '), 12, 20);
+      ctx.font = '9px system-ui,sans-serif';
+      ctx.fillStyle = 'rgba(140,160,180,0.55)';
+      ctx.fillText('right-click to ascend a dimension', 12, 34);
+    }
+
     const selId = this._nodes[this._sel]?.id;
 
     for (let i = 0; i < this._nodes.length; i++) {
@@ -934,12 +1008,9 @@ export class ManifoldSurface {
       return;
     }
 
-    // File / vault / oracle node — fly camera in + notify host
-    this._cam.focalT = v3.cp(n.pos);
-    this._cam.rT = Math.max(20, this._cam.rT * 0.55);
-    this._cam.thetaT += 0.08;  // slight orbit for depth cue
-
+    // File / vault / oracle node: open it (host) AND cross into its dimension (z -> x).
     if (this._onNodeSelectCb) this._onNodeSelectCb(n);
+    this._crossInto(n);
   }
 
   _onWheel(e) {

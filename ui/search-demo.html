@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HELIX Search · your own stuff, drill up and down</title>
+<style>
+:root{--bg:#070b14;--panel:#0e1622;--panel2:#121d2c;--edge:#1f2e42;--txt:#d4d0c8;--mut:#7f93ab;--acc:#4a9eff;--ok:#7fffcf}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--txt);font-family:system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:34px 18px 60px}
+.brand{text-align:center;color:var(--acc);font-family:ui-monospace,monospace;letter-spacing:2px;font-size:13px;margin-bottom:14px}
+.brand b{color:var(--txt)}
+.searchbar{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--edge);border-radius:26px;padding:10px 16px}
+.searchbar:focus-within{border-color:var(--acc)}
+.searchbar .ic{color:var(--mut)}
+#q{flex:1;background:none;border:none;outline:none;color:var(--txt);font-size:16px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:18px 2px 8px;font-size:13px;color:var(--mut)}
+.crumb{cursor:pointer;color:var(--acc)}.crumb:hover{text-decoration:underline}.crumb.here{color:var(--txt);cursor:default}.sep{color:var(--mut)}
+.count{color:var(--mut);font-size:12px;margin:0 2px 12px}
+.folders{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.folder{cursor:pointer;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center}
+.folder:hover{border-color:var(--acc)}.folder .n{color:var(--mut);font-size:12px}
+.result{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.result:hover{border-color:var(--acc)}
+.result .path{font-size:11.5px;color:var(--mut);font-family:ui-monospace,monospace;margin-bottom:3px;display:flex;flex-wrap:wrap;gap:3px}
+.result .path span{cursor:pointer}.result .path span:hover{color:var(--acc);text-decoration:underline}
+.result .ttl{font-size:15px;color:#cfe0f2;margin-bottom:3px}
+.result .snip{font-size:13px;color:var(--mut);line-height:1.5}
+.result .snip mark{background:rgba(74,158,255,.22);color:#cfe0f2;border-radius:3px}
+.empty{color:var(--mut);font-size:13px;text-align:center;padding:30px}
+.detail{position:fixed;inset:0;background:rgba(4,8,14,.7);display:none;align-items:center;justify-content:center;z-index:10}
+.detail.open{display:flex}
+.card{background:var(--panel2);border:1px solid var(--edge);border-radius:14px;max-width:520px;width:92%;padding:20px}
+.card .x{float:right;cursor:pointer;color:var(--mut)}.card .x:hover{color:var(--txt)}
+.card .p{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--mut);margin-bottom:6px}
+.card h3{margin:0 0 8px}.card .body{color:var(--mut);font-size:14px;line-height:1.6}
+.hint{color:var(--mut);font-size:11px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">⌘ HELIX · <b>your own stuff</b></div>
+  <div class="searchbar"><span class="ic">⌕</span><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Search everything you own…"></div>
+
+  <div class="crumbs" id="crumbs"></div>
+  <div class="count" id="count"></div>
+  <div class="folders" id="folders"></div>
+  <div id="results"></div>
+
+  <div class="hint">Click a folder to drill down · click a path segment or breadcrumb to drill up · click a result to open it</div>
+</div>
+
+<div class="detail" id="detail"><div class="card">
+  <span class="x" id="dx">✕</span>
+  <div class="p" id="dp"></div><h3 id="dt"></h3><div class="body" id="db"></div>
+</div></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ── mock vault: the same dimensional trees, as a flat list of entries ──
+  var TREES = [
+    ['file://documents/projects/helix', 18, ['the manifold idea', 'ingest loop notes', 'governance axioms', 'crossing the dimension', 'oracle wiring']],
+    ['file://documents/projects/conduit', 12, ['water network health', 'sensor commissioning', 'go-live gate', 'z = x*y health rollup']],
+    ['file://documents/projects/dim', 9, ['faithfulness reward', 'the agent cycle', 'svg explainer notes']],
+    ['file://documents/projects/fractal', 7, ['self-similar detail', 'vitality dial', 'octave color sound']],
+    ['file://documents/photos/2023', 10, ['monument valley', 'the cattle drive', 'desert light']],
+    ['file://documents/photos/2024', 14, ['studio work', 'a quiet morning', 'oil on canvas']],
+    ['file://documents/music/rock', 9, ['rough cut', 'guitar take 3', 'mix notes']],
+    ['file://documents/music/jazz', 7, ['blue mood', 'late set', 'piano sketch']],
+    ['social://bluesky/ken', 16, ['posted about the manifold', 'reply on determinism', 'thread on z = x*y']],
+    ['social://mastodon/ken', 11, ['cross-post', 'a note on reliability', 'workshop recap']],
+    ['mail://gmail/inbox', 13, ['re: collaboration', 'invoice', 'meeting thursday', 'the proposal']],
+  ];
+  var WORDS = ['note', 'draft', 'idea', 'spec', 'log', 'photo', 'track', 'post', 'reply', 'memo'];
+
+  function segsOf(source) {
+    return source.replace(/^[a-z]+:\/\//, '').split('/').filter(Boolean);
+  }
+  var ENTRIES = [];
+  (function build() {
+    var id = 0;
+    for (var t = 0; t < TREES.length; t++) {
+      var base = TREES[t][0], n = TREES[t][1], snips = TREES[t][2];
+      var leaf = base.split('/').pop();
+      for (var i = 0; i < n; i++) {
+        var w = WORDS[(i + t) % WORDS.length];
+        var title = leaf + ' ' + w + ' ' + (i + 1);
+        var text = snips[i % snips.length];
+        var source = base + '/' + w + '-' + (i + 1);
+        ENTRIES.push({ id: 'n' + (id++), source: source, segs: segsOf(source), title: title, text: text });
+      }
+    }
+  })();
+
+  // ── state ──
+  var scope = [];   // path prefix we've drilled into
+  var query = '';
+
+  function inScope(e) { return scope.every(function (s, i) { return e.segs[i] === s; }); }
+  function terms() { return query.toLowerCase().split(/\s+/).filter(Boolean); }
+  function score(e, ts) {
+    var hay = (e.title + ' ' + e.text + ' ' + e.source).toLowerCase(), s = 0;
+    for (var i = 0; i < ts.length; i++) {
+      if (e.title.toLowerCase().indexOf(ts[i]) >= 0) s += 3;
+      if (e.source.toLowerCase().indexOf(ts[i]) >= 0) s += 2;
+      if (e.text.toLowerCase().indexOf(ts[i]) >= 0) s += 1;
+    }
+    return s;
+  }
+  function highlight(text, ts) {
+    var out = text;
+    for (var i = 0; i < ts.length; i++) {
+      try { out = out.replace(new RegExp('(' + ts[i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); } catch (_) {}
+    }
+    return out;
+  }
+
+  function render() {
+    var ts = terms();
+    var pool = ENTRIES.filter(inScope);
+
+    // breadcrumbs
+    var cr = [{ label: 'everything', i: 0 }];
+    scope.forEach(function (s, i) { cr.push({ label: s, i: i + 1 }); });
+    $('crumbs').innerHTML = cr.map(function (c, k) {
+      var cls = k === cr.length - 1 ? 'crumb here' : 'crumb';
+      return '<span class="' + cls + '" data-i="' + c.i + '">' + c.label + '</span>' +
+        (k < cr.length - 1 ? '<span class="sep">›</span>' : '');
+    }).join('');
+    Array.prototype.forEach.call($('crumbs').querySelectorAll('.crumb'), function (el) {
+      el.addEventListener('click', function () { scope = scope.slice(0, +el.dataset.i); render(); });
+    });
+
+    var folders, results;
+    if (ts.length) {
+      // search mode: flatten all matching leaves in scope, ranked
+      results = pool.map(function (e) { return { e: e, s: score(e, ts) }; })
+        .filter(function (r) { return r.s > 0; })
+        .sort(function (a, b) { return b.s - a.s; }).map(function (r) { return r.e; });
+      folders = [];
+    } else {
+      // browse mode: split into sub-folders + direct leaves at this level
+      var fmap = {};
+      results = [];
+      pool.forEach(function (e) {
+        if (e.segs.length === scope.length + 1) { results.push(e); return; }
+        var seg = e.segs[scope.length];
+        if (seg === undefined) return;
+        fmap[seg] = (fmap[seg] || 0) + 1;
+      });
+      folders = Object.keys(fmap).sort().map(function (k) { return { name: k, n: fmap[k] }; });
+    }
+
+    $('count').textContent = (ts.length ? results.length + ' results' : folders.length + ' folders · ' + results.length + ' here') +
+      (scope.length ? ' in ' + scope.join(' / ') : ' across your vault');
+
+    $('folders').innerHTML = folders.map(function (f) {
+      return '<div class="folder" data-seg="' + f.name + '">📁 ' + f.name + ' <span class="n">' + f.n + '</span></div>';
+    }).join('');
+    Array.prototype.forEach.call($('folders').querySelectorAll('.folder'), function (el) {
+      el.addEventListener('click', function () { scope = scope.concat(el.dataset.seg); render(); });
+    });
+
+    if (!results.length) {
+      $('results').innerHTML = '<div class="empty">' + (ts.length ? 'No matches. Try fewer words, or drill up.' : 'Nothing directly here. Open a folder above.') + '</div>';
+      return;
+    }
+    $('results').innerHTML = results.slice(0, 60).map(function (e) {
+      var path = e.segs.map(function (s, i) { return '<span data-i="' + (i + 1) + '">' + s + '</span>'; }).join(' <span class="sep">/</span> ');
+      return '<div class="result" data-id="' + e.id + '">' +
+        '<div class="path">' + path + '</div>' +
+        '<div class="ttl">' + highlight(e.title, ts) + '</div>' +
+        '<div class="snip">' + highlight(e.text, ts) + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call($('results').querySelectorAll('.result'), function (el) {
+      el.addEventListener('click', function (ev) {
+        var seg = ev.target.closest('.path span[data-i]');
+        if (seg) { var e = ENTRIES.find(function (x) { return x.id === el.dataset.id; }); scope = e.segs.slice(0, +seg.dataset.i); query = ''; $('q').value = ''; render(); return; }
+        openDetail(el.dataset.id);
+      });
+    });
+  }
+
+  function openDetail(id) {
+    var e = ENTRIES.find(function (x) { return x.id === id; });
+    if (!e) return;
+    $('dp').textContent = e.source;
+    $('dt').textContent = e.title;
+    $('db').textContent = e.text + '. (This is where the file or post contents would show. In HELIX this is your own data, pulled from the local ledger.)';
+    $('detail').classList.add('open');
+  }
+  $('dx').addEventListener('click', function () { $('detail').classList.remove('open'); });
+  $('detail').addEventListener('click', function (e) { if (e.target === $('detail')) $('detail').classList.remove('open'); });
+
+  $('q').addEventListener('input', function () { query = $('q').value; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

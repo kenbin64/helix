@@ -25,9 +25,9 @@
 
 ## Status
 
-**v0.0.24-dev — doctrine locked, local CLI MVP running.**
+**v0.0.46-dev — doctrine locked; local ingest/search CLI running; 3D manifold search GUI in progress.**
 
-Doctrine is locked and executable local ingest/search now runs on your machine. Full desktop shell remains phased work, but the local ledger loop (ingest -> search -> stats) is live for testing.
+Doctrine is locked and the local ledger loop (ingest, search, stats) runs on your machine. A 3D manifold search GUI (Tauri) is in active development; the full desktop shell remains phased work.
 
 ### Local quickstart (test on this computer)
 

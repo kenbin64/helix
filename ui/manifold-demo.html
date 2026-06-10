@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HELIX ManifoldSurface — dimensional crossing demo</title>
+<style>
+html,body{margin:0;height:100%;background:#070b14;color:#d4d0c8;font-family:system-ui,sans-serif;overflow:hidden}
+#stage{position:absolute;inset:0}
+#gl,#lbl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lbl{pointer-events:none}                /* let mouse events reach the gl canvas */
+.bar{position:absolute;top:10px;right:12px;z-index:5;display:flex;gap:8px}
+.btn{background:#121d2c;color:#d4d0c8;border:1px solid #1f2e42;border-radius:8px;padding:6px 11px;font:13px system-ui;cursor:pointer}
+.btn:hover{border-color:#4a9eff}
+.help{position:absolute;left:12px;bottom:10px;z-index:5;color:#7f93ab;font-size:12px;line-height:1.5;pointer-events:none}
+.help b{color:#4a9eff}
+.sel{position:absolute;left:12px;top:42px;z-index:5;color:#7fffcf;font:12px ui-monospace,monospace}
+.title{position:absolute;left:12px;top:12px;z-index:5;font:12px ui-monospace,monospace;color:#4a9eff}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="lbl"></canvas>
+</div>
+<div class="title">HELIX · ManifoldSurface (mock vault)</div>
+<div class="bar">
+  <button class="btn" id="reseed">↻ Reseed vault</button>
+  <button class="btn" id="oracle">◈ Ask oracle</button>
+</div>
+<div class="sel" id="sel"></div>
+<div class="help">drag to orbit · scroll to zoom · <b>click a node to cross a dimension</b> · right-click to ascend</div>
+
+<script type="module">
+import { ManifoldSurface } from './manifold.js';
+
+// Mock vault: dimensional trees that share path segments, so clustering and the
+// z -> x crossing are meaningful. parseSegs strips the scheme and splits on /.
+const TREES = [
+  ['file://documents/projects/helix', 18],
+  ['file://documents/projects/conduit', 12],
+  ['file://documents/projects/dim', 9],
+  ['file://documents/projects/fractal', 7],
+  ['file://documents/photos/2023', 10],
+  ['file://documents/photos/2024', 14],
+  ['file://documents/music/rock', 9],
+  ['file://documents/music/jazz', 7],
+  ['social://bluesky/ken', 16],
+  ['social://mastodon/ken', 11],
+  ['mail://gmail/inbox', 13],
+];
+const WORDS = ['note', 'draft', 'idea', 'spec', 'log', 'photo', 'track', 'post', 'reply', 'thread', 'memo'];
+
+function mockHits() {
+  const hits = []; let id = 0;
+  for (const [base, n] of TREES) {
+    const leaf = base.split('/').pop();
+    for (let i = 0; i < n; i++) {
+      const w = WORDS[(i + base.length) % WORDS.length];
+      hits.push({
+        cid: 'n' + (id++),
+        source: base + '/' + w + '-' + i,
+        snippet: `${leaf} ${w} ${i}: ${['quiet morning', 'engine notes', 'a sketch', 'the manifold idea', 'weekend trip', 'rough cut'][i % 6]}`,
+        matches: 1 + Math.floor(Math.random() * 6),
+      });
+    }
+  }
+  return hits;
+}
+
+const gl = document.getElementById('gl');
+const lbl = document.getElementById('lbl');
+const sel = document.getElementById('sel');
+
+const surface = new ManifoldSurface(gl, lbl);
+let lastHits = mockHits();
+surface.setNodes(lastHits);
+surface.onNodeSelect(n => { sel.textContent = '◆ ' + (n.label || n.source); });
+surface.onFolderExplode(set => { sel.textContent = '📁 exploded ' + set.length + ' items'; });
+
+document.getElementById('reseed').addEventListener('click', () => {
+  lastHits = mockHits();
+  surface.setNodes(lastHits);
+  sel.textContent = '↻ reseeded ' + lastHits.length + ' nodes';
+});
+
+document.getElementById('oracle').addEventListener('click', () => {
+  const cites = lastHits.slice(0, 4).map(h => h.cid);
+  surface.setOracleAnswer({
+    answer: 'The engine notes and the manifold idea connect through your 2024 project work.',
+    source_cids: cites,
+  });
+  sel.textContent = '◈ oracle answered (cites ' + cites.length + ' sources)';
+});
+</script>
+</body>
+</html>
