@@ -20,6 +20,16 @@
 
 #![doc(html_root_url = "https://docs.rs/helix-ledger/0.1.0")]
 
+/// Turning a document into the shared properties it carries, so that
+/// `traverse` has edges to walk.
+pub mod lenses;
+
+/// Splitting a document into the parts it is made of: the descent.
+pub mod parts;
+
+/// What a media file is made of, read from the file's own header.
+pub mod media_meta;
+
 use std::collections::HashMap;
 use std::collections::VecDeque;
 use std::fmt;
@@ -47,10 +57,16 @@ const SKIP_DIRS: &[&str] = &[
 	"__pycache__",
 ];
 
+/// Files not worth a node at all: build output and linkable objects. Nobody
+/// searches for a `.dll`, and indexing `target/` would bury everything else.
+///
+/// Media and documents used to be in this list, which meant a photograph or a
+/// PDF was not merely unopenable, it was ABSENT: not searchable, not reachable,
+/// not something you could drill into. They are now ingested as descriptors by
+/// `ingest_media`, with the bytes left on disk and served from there.
 const SKIP_FILE_EXTS: &[&str] = &[
-	"exe", "dll", "so", "dylib", "a", "lib", "class", "jar", "zip", "7z", "rar", "gz", "bz2",
-	"xz", "png", "jpg", "jpeg", "gif", "webp", "ico", "bmp", "mp3", "wav", "flac", "m4a", "mp4",
-	"mov", "avi", "mkv", "pdf", "woff", "woff2", "ttf", "otf",
+	"dll", "so", "dylib", "a", "lib", "class", "o", "obj", "pdb", "rlib",
+	"rmeta", "d", "bin",
 ];
 
 // ── Public types ──────────────────────────────────────────────────────────────
@@ -277,6 +293,25 @@ impl LocalLedger {
 			"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
 			params![timestamp_ms as i64, &source, &cid],
 		).map_err(db_err)?;
+
+		// THE DIMENSIONS.
+		//
+		// The point above addresses this document by its source, which is unique
+		// to it and therefore connects it to nothing. `traverse` walks outward
+		// along SHARED lenses, so without the points below the graph has no
+		// edges and every traversal stops at hop 0. Measured on this repository
+		// before this change: 75 points, 75 distinct lenses, zero shared.
+		//
+		// Each lens is a property another document can also carry: its folder,
+		// its type, an address, a host, a date, a reference, a recurring term.
+		// See `lenses.rs` for why each one is bounded the way it is.
+		for lens in crate::lenses::extract(&source, &text) {
+			self.conn.execute(
+				"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+				params![timestamp_ms as i64, &lens, &cid],
+			).map_err(db_err)?;
+		}
+
 		self.hot_push(&source, &cid);
 		Ok(LedgerEntry { timestamp_ms, cid, source, text })
 	}
@@ -290,12 +325,37 @@ impl LocalLedger {
 				format!("filtered file type: {}", path.display()),
 			));
 		}
+		// The DECLARED type decides first. A .png is an image whether or not its
+		// opening bytes happen to pass a text sniff, and a short one can: an
+		// 8-byte PNG header contains no null byte and reads as text, which is
+		// how a picture ended up indexed as gibberish instead of as a picture.
+		let declared = path.extension().and_then(|e| e.to_str())
+			.unwrap_or("").to_ascii_lowercase();
+		// Some formats have a media KIND but text CONTENT. A CSV is a
+		// spreadsheet and an SVG is an image, and both should still be read and
+		// indexed: storing only a descriptor would make their contents
+		// unsearchable, which is a worse failure than a slightly odd label.
+		let readable_as_text = matches!(declared.as_str(), "csv" | "svg" | "rtf");
+		if !readable_as_text && media_kind(&declared) != "binary" {
+			let size = fs::metadata(path).map(|m| m.len() as usize).unwrap_or(0);
+			return self.ingest_media(path, size);
+		}
+
 		let bytes = fs::read(path)?;
 		if looks_binary(&bytes) {
-			return Err(io::Error::new(
-				io::ErrorKind::InvalidData,
-				format!("binary content skipped: {}", path.display()),
-			));
+			// AN IMAGE IS NOT AN ABSENCE.
+			//
+			// This used to refuse the file outright, so photographs, PDFs and
+			// Office documents were not in the vault at all: unsearchable,
+			// unreachable, and impossible to drill into. But the bytes were
+			// never the useful part of a PNG anyway. What a person searches for
+			// is its name, where it lives, when it was taken, what kind of thing
+			// it is, and those are all knowable without decoding it.
+			//
+			// So a media file is stored as a DESCRIPTOR: the facts about it,
+			// indexed as text. The file itself stays on disk and is served from
+			// there when the interface needs to show it.
+			return self.ingest_media(path, bytes.len());
 		}
 		let text = String::from_utf8_lossy(&bytes).into_owned();
 		self.ingest_text(path.display().to_string(), text)
@@ -337,14 +397,309 @@ impl LocalLedger {
 		Ok(entries)
 	}
 
+	/// Store a file whose bytes are not text: an image, a PDF, an Office
+	/// document, an audio file.
+	///
+	/// The descriptor is what gets indexed, so the thing is findable by name,
+	/// folder, kind and size. The bytes stay where they are; `source_for` leads
+	/// back to them when something needs to display or open the real file.
+	pub fn ingest_media(&self, path: &Path, size: usize) -> io::Result<LedgerEntry> {
+		let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+		let ext = path.extension().and_then(|e| e.to_str())
+			.unwrap_or("").to_ascii_lowercase();
+		let kind = media_kind(&ext);
+
+		// Written as prose rather than a JSON blob because this string is what
+		// FTS5 indexes: a search for "screenshot png" should find it.
+		let descriptor = format!(
+			"{name}\n{kind} file, {ext} format\n{size} bytes\n{}",
+			path.display()
+		);
+
+		let entry = self.ingest_text(path.display().to_string(), descriptor)?;
+
+		// One more lens than a text file gets: the kind, so every image in the
+		// vault is one hop from every other.
+		self.conn.execute(
+			"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+			params![now_ms() as i64, format!("lens:kind:{kind}"), &entry.cid],
+		).map_err(db_err)?;
+
+		// THE SEED DIRECTION FOR MEDIA.
+		//
+		// Facts the camera wrote into the file become lenses, so photographs
+		// gather by the day they were taken or the device that took them
+		// without anybody tagging anything. Only the groupable ones: an exact
+		// pixel size gathers nothing, while "portrait" gathers every portrait.
+		//
+		// Read from the header alone, so a large photograph costs no more than
+		// a small one.
+		if let Ok(head) = read_head(path, 65_536) {
+			for fact in media_meta::read(&head) {
+				if !fact.groupable || fact.value.is_empty() { continue; }
+				let lens = format!("lens:{}:{}",
+					fact.label.replace(' ', "-"),
+					fact.value.to_ascii_lowercase());
+				self.conn.execute(
+					"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+					params![now_ms() as i64, lens, &entry.cid],
+				).map_err(db_err)?;
+			}
+		}
+
+		Ok(entry)
+	}
+
+	/// Fields a person can write about a file. These are the names Windows and
+	/// photo tools use, so what is typed here matches what is seen elsewhere.
+	pub const ANNOTATION_FIELDS: &'static [(&'static str, &'static str)] = &[
+		("title",       "Title"),
+		("description", "Description"),
+		("comment",     "Comments"),
+		("tags",        "Tags"),
+	];
+
+	/// Everything written about a file by hand.
+	pub fn annotations(&self, cid: &str) -> io::Result<Vec<(String, String)>> {
+		let mut out = Vec::new();
+		for (key, _) in Self::ANNOTATION_FIELDS {
+			if let Some(value) = self.get_config(&format!("meta://node/{cid}/{key}"))? {
+				if !value.trim().is_empty() {
+					out.push(((*key).to_string(), value));
+				}
+			}
+		}
+		Ok(out)
+	}
+
+	/// Write a description, a title, a comment or a set of tags onto a file.
+	///
+	/// THE SOURCE FILE IS NOT TOUCHED. Writing EXIF or Office properties back
+	/// into the bytes means re-encoding somebody's original, and a bug there
+	/// costs them the file. The spec allows both routes; this is the one that
+	/// cannot destroy anything, so it is the one that exists first.
+	///
+	/// Three things happen, because an annotation nobody can find is not worth
+	/// storing:
+	///
+	///   - the value is kept, so it can be read back and edited
+	///   - the text is indexed as its own small document beside the file, so a
+	///     search for words you wrote finds the thing you wrote them about
+	///   - tags become lenses, so tagging two photographs "blender" puts them
+	///     one hop apart without any folder changing
+	pub fn annotate(&self, cid: &str, field: &str, value: &str) -> io::Result<()> {
+		if !Self::ANNOTATION_FIELDS.iter().any(|(k, _)| *k == field) {
+			return Err(io::Error::new(
+				io::ErrorKind::InvalidInput,
+				format!("not an annotation field: {field}"),
+			));
+		}
+		let value = value.trim();
+		self.set_node_meta(cid, field, value)?;
+
+		// Replace rather than accumulate: editing a description twice should
+		// leave one, not two.
+		let note_source = format!("annotation://{cid}/{field}");
+		self.conn.execute("DELETE FROM points WHERE y = ?1", params![&note_source])
+			.map_err(db_err)?;
+
+		if !value.is_empty() {
+			// Indexed beside the file, and joined to it by a lens so the two
+			// are one hop apart in either direction.
+			let note = self.ingest_text(note_source, value.to_string())?;
+			let link = format!("lens:annotates:{cid}");
+			for target in [&note.cid, &cid.to_string()] {
+				self.conn.execute(
+					"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+					params![now_ms() as i64, &link, target],
+				).map_err(db_err)?;
+			}
+		}
+
+		if field == "tags" {
+			// Tags are the one annotation whose whole purpose is grouping, so
+			// each becomes its own lens. Rewritten wholesale, because removing
+			// a tag has to actually remove it.
+			self.conn.execute(
+				"DELETE FROM points WHERE x = ?1 AND y LIKE 'lens:tag:%'",
+				params![cid],
+			).map_err(db_err)?;
+			for tag in value.split(',') {
+				let tag = tag.trim().to_ascii_lowercase();
+				if tag.is_empty() { continue; }
+				self.conn.execute(
+					"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+					params![now_ms() as i64, format!("lens:tag:{tag}"), cid],
+				).map_err(db_err)?;
+			}
+		}
+
+		Ok(())
+	}
+
+	/// Rename the file behind a document, and move the index with it.
+	///
+	/// THE FIRST OPERATION THAT CHANGES A DISK. Everything before this only
+	/// read. So the checks come before the act, and the act happens in an order
+	/// that cannot leave the two out of step:
+	///
+	///   1. refuse a name that is not a name (empty, a path, a reserved
+	///      character, a Windows device name)
+	///   2. refuse if something already exists there, rather than overwriting
+	///   3. rename on disk FIRST, because that is the step that can fail
+	///   4. only then move the index, which cannot fail in a way that loses data
+	///
+	/// NOT REVERSIBLE YET. The operation journal the spec calls for does not
+	/// exist, so there is no undo. Refusing to overwrite is the only safety
+	/// here, and the caller should say so rather than implying more.
+	pub fn rename_source(&self, cid: &str, new_name: &str) -> io::Result<String> {
+		let invalid = |m: &str| io::Error::new(io::ErrorKind::InvalidInput, m.to_string());
+
+		let name = new_name.trim();
+		if name.is_empty() {
+			return Err(invalid("a name cannot be empty"));
+		}
+		if name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
+			return Err(invalid("a name cannot contain / \\ : * ? \" < > |"));
+		}
+		if name == "." || name == ".." || name.ends_with('.') || name.ends_with(' ') {
+			return Err(invalid("that name is not usable on this filesystem"));
+		}
+		// Windows refuses these whatever the extension.
+		let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
+		const RESERVED: &[&str] = &[
+			"CON", "PRN", "AUX", "NUL",
+			"COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+			"LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+		];
+		if RESERVED.contains(&stem.as_str()) {
+			return Err(invalid("that name is reserved by the operating system"));
+		}
+
+		let old_source = self.source_for(cid)?
+			.ok_or_else(|| invalid("no source recorded for that id"))?;
+		let old_path = PathBuf::from(&old_source);
+		if !old_path.exists() {
+			return Err(invalid("the file is no longer on disk"));
+		}
+		let parent = old_path.parent()
+			.ok_or_else(|| invalid("that file has no folder"))?;
+		let new_path = parent.join(name);
+
+		if new_path == old_path {
+			return Ok(old_source);      // nothing to do, and not an error
+		}
+		if new_path.exists() {
+			return Err(io::Error::new(
+				io::ErrorKind::AlreadyExists,
+				format!("{name} already exists in that folder"),
+			));
+		}
+
+		// Disk first: if this fails, the index is still correct.
+		fs::rename(&old_path, &new_path)?;
+		let new_source = new_path.display().to_string();
+
+		// Then the index. The source point moves, and the structural lenses are
+		// rebuilt because a new name can mean a new extension.
+		self.conn.execute(
+			"UPDATE points SET y = ?1 WHERE x = ?2 AND y = ?3",
+			params![&new_source, cid, &old_source],
+		).map_err(db_err)?;
+		self.conn.execute(
+			"DELETE FROM points WHERE x = ?1 AND (y LIKE 'lens:dir:%' OR y LIKE 'lens:ext:%')",
+			params![cid],
+		).map_err(db_err)?;
+		for lens in lenses::extract(&new_source, "") {
+			self.conn.execute(
+				"INSERT OR IGNORE INTO points (timestamp_ms, y, x) VALUES (?1, ?2, ?3)",
+				params![now_ms() as i64, &lens, cid],
+			).map_err(db_err)?;
+		}
+
+		Ok(new_source)
+	}
+
+	/// The source a document was ingested under: its path, or the URI it came
+	/// from. Lens points are skipped, because those are edges rather than the
+	/// thing itself.
+	pub fn source_for(&self, cid: &str) -> io::Result<Option<String>> {
+		let mut stmt = self.conn.prepare(
+			"SELECT y FROM points \
+			 WHERE x = ?1 AND y NOT LIKE 'lens:%' \
+			 ORDER BY timestamp_ms LIMIT 1",
+		).map_err(db_err)?;
+		let mut rows = stmt.query(params![cid]).map_err(db_err)?;
+		match rows.next().map_err(db_err)? {
+			Some(row) => Ok(Some(row.get(0).map_err(db_err)?)),
+			None => Ok(None),
+		}
+	}
+
+	/// Climbing UP: everything this document is a part of.
+	///
+	/// Returns each lens it carries together with how many documents share
+	/// that lens. A lens shared with nothing is still returned, with a count of
+	/// one, because "this is the only thing here from that day" is an answer
+	/// rather than an absence.
+	pub fn lenses_for(&self, cid: &str) -> io::Result<Vec<(String, usize)>> {
+		let mut stmt = self.conn.prepare(
+			"SELECT p.y, (SELECT COUNT(DISTINCT q.x) FROM points q WHERE q.y = p.y) \
+			 FROM points p \
+			 WHERE p.x = ?1 AND p.y LIKE 'lens:%' \
+			 GROUP BY p.y \
+			 ORDER BY 2 DESC, p.y",
+		).map_err(db_err)?;
+		let rows = stmt.query_map(params![cid], |row| {
+			Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
+		}).map_err(db_err)?;
+		let mut out = Vec::new();
+		for row in rows { out.push(row.map_err(db_err)?); }
+		Ok(out)
+	}
+
+	/// Every document carrying a given lens. The other half of climbing up:
+	/// having found what this thing belongs to, see what else belongs to it.
+	pub fn documents_with_lens(&self, lens: &str, limit: usize)
+		-> io::Result<Vec<(String, String)>>
+	{
+		let mut stmt = self.conn.prepare(
+			"SELECT DISTINCT p.x, \
+			   (SELECT q.y FROM points q \
+			     WHERE q.x = p.x AND q.y NOT LIKE 'lens:%' LIMIT 1) \
+			 FROM points p WHERE p.y = ?1 LIMIT ?2",
+		).map_err(db_err)?;
+		let rows = stmt.query_map(params![lens, limit as i64], |row| {
+			Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?.unwrap_or_default()))
+		}).map_err(db_err)?;
+		let mut out = Vec::new();
+		for row in rows { out.push(row.map_err(db_err)?); }
+		Ok(out)
+	}
+
+	/// The stored text of one document, for drilling down into its parts.
+	pub fn content_for(&self, cid: &str) -> io::Result<Option<String>> {
+		let mut stmt = self.conn
+			.prepare("SELECT z FROM content WHERE x = ?1")
+			.map_err(db_err)?;
+		let mut rows = stmt.query(params![cid]).map_err(db_err)?;
+		match rows.next().map_err(db_err)? {
+			Some(row) => Ok(Some(row.get(0).map_err(db_err)?)),
+			None => Ok(None),
+		}
+	}
+
 	/// Return all currently stored entries, ordered by insertion sequence.
 	///
 	/// Joins `points` (pointer surface) with `content` (deduplicated z store)
 	/// to reconstruct each [`LedgerEntry`].
 	pub fn all_entries(&self) -> io::Result<Vec<LedgerEntry>> {
 		let mut stmt = self.conn.prepare(
+			// Lens points are edges, not documents. Without this filter a file
+			// carrying twelve lenses would be returned twelve times.
 			"SELECT p.timestamp_ms, c.x, p.y, c.z \
 			 FROM points p JOIN content c ON c.x = p.x \
+			 WHERE p.y NOT LIKE 'lens:%' \
 			 ORDER BY p.id",
 		).map_err(db_err)?;
 		let entries = stmt
@@ -372,11 +727,14 @@ impl LocalLedger {
 		}
 		let fts_query = format!("\"{}\"", query.replace('"', ""));
 		let mut stmt = self.conn.prepare(
+			// A document is returned once, under its source. Lens points carry
+			// the edges traverse walks; joining them here would repeat every hit
+			// once per lens it happens to hold.
 			"SELECT c.x, p.y, c.z \
 			 FROM content_fts \
 			 JOIN content c ON c.rowid = content_fts.rowid \
 			 JOIN points  p ON p.x     = c.x \
-			 WHERE content_fts MATCH ?1 \
+			 WHERE content_fts MATCH ?1 AND p.y NOT LIKE 'lens:%' \
 			 LIMIT ?2",
 		).map_err(db_err)?;
 		let rows = stmt.query_map(params![fts_query, limit as i64], |row| {
@@ -432,6 +790,7 @@ impl LocalLedger {
 			 JOIN content c ON c.rowid = content_fts.rowid \
 			 JOIN points  p ON p.x     = c.x \
 			 WHERE content_fts MATCH ?1 \
+			   AND p.y NOT LIKE 'lens:%' \
 			   AND (?2 < 0 OR p.timestamp_ms >= ?2) \
 			   AND (?3 = '' OR p.y LIKE ?3 || '%') \
 			 LIMIT ?4",
@@ -677,6 +1036,20 @@ impl LocalLedger {
 		}
 		let fts_query = format!("\"{}\"", query.replace('"', ""));
 
+		// SEEDS GET A SHARE, NOT THE WHOLE BUDGET.
+		//
+		// `limit` used to cap the seed query AND the final result, so a common
+		// word filled every slot with hop-0 documents and the traversal looked
+		// broken when it was only crowded out. Measured on a real vault:
+		// "bingham" at limit 10 returned 10 documents and no hops at all, while
+		// the same query at limit 40 returned 28 documents and 12 reached by
+		// shared lenses. The hops were always there; there was no room to show
+		// them.
+		//
+		// A third of the budget, and never fewer than three, so a narrow query
+		// still seeds properly while a broad one leaves space to travel.
+		let seed_limit = (limit / 3).max(3);
+
 		// Step 1: FTS5 seed — activated content nodes at hop 0
 		let mut stmt = self.conn.prepare(
 			"SELECT c.x, c.z \
@@ -686,7 +1059,7 @@ impl LocalLedger {
 			 LIMIT ?2",
 		).map_err(db_err)?;
 		let seeds: Vec<(String, String)> = stmt
-			.query_map(params![fts_query, limit as i64], |row| {
+			.query_map(params![fts_query, seed_limit as i64], |row| {
 				Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
 			})
 			.map_err(db_err)?
@@ -1122,6 +1495,40 @@ fn should_skip_file_path(path: &Path) -> bool {
 		.unwrap_or(false)
 }
 
+/// Read at most `limit` bytes from the start of a file. Headers are all the
+/// metadata readers need, and a forty-megabyte photograph should not be loaded
+/// to learn that it is landscape.
+fn read_head(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
+	use std::io::Read;
+	let mut file = fs::File::open(path)?;
+	let mut buffer = vec![0u8; limit];
+	let read = file.read(&mut buffer)?;
+	buffer.truncate(read);
+	Ok(buffer)
+}
+
+/// What sort of thing a file extension names, in the words a person would use.
+///
+/// Used both as a lens (every image is one hop from every other image) and as
+/// the label the interface shows, so "png" is presented as an image rather than
+/// as three letters.
+pub fn media_kind(ext: &str) -> &'static str {
+	match ext {
+		"png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "tiff" | "tif"
+		| "heic" | "svg" | "ico" | "avif" => "image",
+		"pdf" => "pdf",
+		"doc" | "docx" | "odt" | "rtf" | "pages" => "document",
+		"xls" | "xlsx" | "ods" | "csv" | "numbers" => "spreadsheet",
+		"ppt" | "pptx" | "odp" | "key" => "presentation",
+		"mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" => "audio",
+		"mp4" | "mov" | "avi" | "mkv" | "webm" | "wmv" | "m4v" => "video",
+		"zip" | "7z" | "rar" | "tar" | "gz" | "bz2" | "xz" => "archive",
+		"ttf" | "otf" | "woff" | "woff2" => "font",
+		"exe" | "dll" | "so" | "dylib" | "msi" => "program",
+		_ => "binary",
+	}
+}
+
 fn looks_binary(bytes: &[u8]) -> bool {
 	if bytes.is_empty() {
 		return false;
@@ -1210,7 +1617,184 @@ mod tests {
 	}
 
 	#[test]
-	fn ingest_path_skips_filtered_dirs_and_binary_files() {
+	fn an_annotation_is_readable_searchable_and_leaves_the_file_alone() {
+		let root = temp_dir("annotate");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		let file = source.join("photo.png");
+		fs::write(&file, [137, 80, 78, 71, 13, 10, 26, 10]).expect("write");
+		let before = fs::read(&file).expect("read");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_file(&file).expect("ingest");
+
+		ledger.annotate(&entry.cid, "description",
+			"The saddle surface rendered in Blender").expect("annotate");
+
+		// Readable back, for editing.
+		let notes = ledger.annotations(&entry.cid).expect("annotations");
+		assert_eq!(notes.len(), 1);
+		assert_eq!(notes[0].0, "description");
+		assert!(notes[0].1.contains("saddle"));
+
+		// Findable by words that appear nowhere in the file or its name.
+		let hits = ledger.search("Blender", 5).expect("search");
+		assert!(!hits.is_empty(), "an annotation nobody can find is not worth storing");
+
+		// And the original bytes are untouched.
+		assert_eq!(fs::read(&file).expect("read after"), before,
+			"annotating must never rewrite somebody's file");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn tags_become_lenses_so_tagged_things_gather() {
+		let root = temp_dir("tags");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("a.png"), [137, 80, 78, 71, 13, 10, 26, 10]).expect("a");
+		fs::write(source.join("b.png"), [137, 80, 78, 71, 13, 10, 26, 11]).expect("b");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let a = ledger.ingest_file(source.join("a.png")).expect("ingest a");
+		let b = ledger.ingest_file(source.join("b.png")).expect("ingest b");
+
+		ledger.annotate(&a.cid, "tags", "blender, saddle").expect("tag a");
+		ledger.annotate(&b.cid, "tags", "Blender, helix").expect("tag b");
+
+		// Case and spacing must not split a tag into two groups.
+		let shared = ledger.documents_with_lens("lens:tag:blender", 10).expect("by tag");
+		assert_eq!(shared.len(), 2, "both files carry the tag, however it was typed");
+
+		// Removing a tag removes the grouping, rather than leaving it behind.
+		ledger.annotate(&a.cid, "tags", "saddle").expect("retag a");
+		let after = ledger.documents_with_lens("lens:tag:blender", 10).expect("by tag");
+		assert_eq!(after.len(), 1, "a removed tag must stop grouping");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn editing_an_annotation_replaces_it_rather_than_accumulating() {
+		let root = temp_dir("annotate_edit");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("n.txt"), "body").expect("write");
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_file(source.join("n.txt")).expect("ingest");
+
+		ledger.annotate(&entry.cid, "title", "first attempt").expect("first");
+		ledger.annotate(&entry.cid, "title", "second attempt").expect("second");
+
+		let notes = ledger.annotations(&entry.cid).expect("annotations");
+		assert_eq!(notes.len(), 1);
+		assert_eq!(notes[0].1, "second attempt");
+		assert!(ledger.search("first attempt", 5).expect("search").is_empty(),
+			"the replaced text must not linger in the index");
+
+		// Clearing it removes it entirely.
+		ledger.annotate(&entry.cid, "title", "").expect("clear");
+		assert!(ledger.annotations(&entry.cid).expect("after clear").is_empty());
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn an_unknown_annotation_field_is_refused() {
+		let root = temp_dir("annotate_bad");
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_text("note://x", "body").expect("ingest");
+		assert!(ledger.annotate(&entry.cid, "arbitrary", "value").is_err());
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn rename_moves_the_file_and_the_index_together() {
+		let root = temp_dir("rename");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		let original = source.join("before.txt");
+		fs::write(&original, "manifold content").expect("write");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_file(&original).expect("ingest");
+
+		let renamed = ledger.rename_source(&entry.cid, "after.md").expect("rename");
+		assert!(renamed.ends_with("after.md"));
+		assert!(!original.exists(), "the old file is gone from disk");
+		assert!(source.join("after.md").exists(), "the new one is there");
+
+		// The index moved with it: searching still finds it, under the new name.
+		let hits = ledger.search("manifold", 5).expect("search");
+		assert_eq!(hits.len(), 1);
+		assert!(hits[0].source.ends_with("after.md"),
+			"a stale source would make every later action address the wrong file");
+
+		// And the type lens was rebuilt, because the extension changed.
+		let lenses = ledger.lenses_for(&entry.cid).expect("lenses");
+		assert!(lenses.iter().any(|(y, _)| y == "lens:ext:md"), "got {lenses:?}");
+		assert!(!lenses.iter().any(|(y, _)| y == "lens:ext:txt"),
+			"the old extension must not linger");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn rename_refuses_what_it_cannot_do_safely() {
+		let root = temp_dir("rename_guard");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("a.txt"), "first").expect("write a");
+		fs::write(source.join("taken.txt"), "second").expect("write b");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_file(source.join("a.txt")).expect("ingest");
+
+		// Never silently overwrite somebody else's file.
+		assert!(ledger.rename_source(&entry.cid, "taken.txt").is_err(),
+			"renaming onto an existing file would destroy it");
+		assert!(source.join("taken.txt").exists());
+		assert_eq!(fs::read_to_string(source.join("taken.txt")).unwrap(), "second",
+			"the other file is untouched");
+
+		// A name must be a name, not a path.
+		for bad in ["", "   ", "../escape.txt", "sub/dir.txt", "q?.txt", "CON", "nul.txt"] {
+			assert!(ledger.rename_source(&entry.cid, bad).is_err(),
+				"{bad:?} should be refused");
+		}
+
+		// After every refusal the original is still where it was.
+		assert!(source.join("a.txt").exists());
+		let hits = ledger.search("first", 5).expect("search");
+		assert!(hits[0].source.ends_with("a.txt"));
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn renaming_to_the_same_name_is_not_an_error() {
+		let root = temp_dir("rename_same");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("same.txt"), "content").expect("write");
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		let entry = ledger.ingest_file(source.join("same.txt")).expect("ingest");
+
+		let result = ledger.rename_source(&entry.cid, "same.txt").expect("no-op rename");
+		assert!(result.ends_with("same.txt"));
+		assert!(source.join("same.txt").exists());
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn ingest_path_skips_build_output_but_keeps_media() {
+		// This test used to assert that a PNG was NOT ingested. That contract
+		// changed deliberately: refusing media meant a photograph was absent
+		// from the vault entirely, so it could not be found, opened or drilled
+		// into. Build output is still skipped, because nobody searches for an
+		// object file.
 		let root = temp_dir("filters");
 		let source = root.join("source");
 		let target_dir = source.join("target");
@@ -1223,8 +1807,23 @@ mod tests {
 		let ledger = LocalLedger::open(&ledger_root).expect("open ledger");
 		let entries = ledger.ingest_path(&source).expect("ingest path");
 
-		assert_eq!(entries.len(), 1);
-		assert!(entries[0].source.ends_with("keep.txt"));
+		assert_eq!(entries.len(), 2, "the text file and the image, not the target dir");
+		assert!(entries.iter().any(|e| e.source.ends_with("keep.txt")));
+
+		let image = entries.iter().find(|e| e.source.ends_with("image.png"))
+			.expect("the png must be in the vault");
+		assert!(image.text.contains("image"), "its descriptor says what kind it is");
+		assert!(image.text.contains("png"), "and what format");
+
+		// Findable by name and by kind, which is the point of storing a
+		// descriptor rather than the bytes.
+		assert_eq!(ledger.search("image", 10).expect("search by kind").len(), 1);
+
+		// And it carries the kind lens, so every image sits one hop from every
+		// other image.
+		let lenses = ledger.lenses_for(&image.cid).expect("lenses");
+		assert!(lenses.iter().any(|(y, _)| y == "lens:kind:image"),
+			"got {lenses:?}");
 
 		let _ = fs::remove_dir_all(root);
 	}

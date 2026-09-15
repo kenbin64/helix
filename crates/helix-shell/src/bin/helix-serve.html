@@ -1,0 +1,518 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HELIX</title>
+<style>
+  :root {
+    --bg:#0d1117; --panel:#161b22; --line:#272e38; --ink:#e6edf3;
+    --dim:#8b949e; --accent:#58a6ff; --hop1:#e3b341; --hop2:#d9856a;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:14px/1.55 ui-sans-serif,system-ui,sans-serif }
+  header { padding:18px 22px; border-bottom:1px solid var(--line) }
+  h1 { margin:0 0 3px; font-size:17px; letter-spacing:.2px }
+  .sub { color:var(--dim); font-size:12.5px }
+  .bar { display:flex; gap:10px; padding:16px 22px; flex-wrap:wrap; align-items:center }
+  input[type=text] { flex:1; min-width:240px; padding:10px 12px; border-radius:8px;
+    border:1px solid var(--line); background:#0b0f14; color:var(--ink); font:inherit }
+  button { padding:10px 15px; border-radius:8px; border:1px solid var(--line);
+    background:#1f2630; color:var(--ink); font:600 13px inherit; cursor:pointer }
+  button.primary { border-color:var(--accent); color:var(--accent) }
+  button[aria-pressed=true] { background:#22303f; border-color:var(--accent); color:var(--accent) }
+  .wrap { padding:0 22px 40px }
+  .note { color:var(--dim); font-size:12.5px; margin:2px 0 14px }
+  .row { border:1px solid var(--line); border-left-width:3px; border-radius:8px;
+    padding:11px 13px; margin-bottom:9px; background:var(--panel) }
+  .src { cursor:pointer }
+  .src:hover { color:var(--accent); text-decoration:underline }
+  .ctl { margin-top:8px; display:flex; gap:7px; flex-wrap:wrap }
+  .ctl button { padding:4px 10px; font:600 11.5px inherit; border-radius:6px }
+  .drill { margin-top:10px; border-top:1px solid var(--line); padding-top:9px }
+  .part { padding:6px 9px; margin:4px 0; border-radius:6px; background:#0b0f14;
+    border:1px solid var(--line) }
+  .part .lbl { font-weight:600; font-size:12px }
+  .part .txt { color:var(--dim); font-size:12px; white-space:pre-wrap; margin-top:3px }
+  .lens { display:flex; gap:8px; align-items:baseline; padding:5px 0;
+    border-bottom:1px solid #1b212a; flex-wrap:wrap }
+  .lens .name { font-weight:600; font-size:12.5px }
+  .lens .count { color:var(--dim); font-size:11.5px }
+  .sib { color:var(--accent); font-size:11.5px; cursor:pointer; margin-right:10px }
+  .sib:hover { text-decoration:underline }
+  .head { color:var(--dim); font-size:12px; margin-bottom:6px }
+  .preview { margin:8px 0; text-align:center; background:#0b0f14;
+    border:1px solid var(--line); border-radius:8px; padding:10px }
+  .preview img { max-width:100%; max-height:420px; border-radius:4px; display:block; margin:0 auto }
+  .preview audio, .preview video { max-width:100%; display:block; margin:0 auto }
+  .preview embed { width:100%; height:520px; border:0; border-radius:4px }
+  .facts { display:grid; grid-template-columns:auto 1fr; gap:3px 12px;
+    font-size:12.5px; margin-top:6px }
+  .facts dt { color:var(--dim) }
+  .facts dd { margin:0; word-break:break-all }
+  .kindtag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px;
+    background:#1f2630; color:var(--dim); margin-left:7px }
+  .pathlink, .editable { cursor:pointer; border-bottom:1px dotted var(--dim) }
+  .pathlink:hover, .editable:hover { color:var(--accent); border-bottom-color:var(--accent) }
+  .lens .name.islink { cursor:pointer }
+  .lens .name.islink:hover { color:var(--accent); text-decoration:underline }
+
+  /* Verification before anything that changes a disk. */
+  .veil { position:fixed; inset:0; background:#000a; display:flex;
+    align-items:center; justify-content:center; z-index:100; padding:20px }
+  .modal { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:20px 22px; max-width:520px; width:100%; box-shadow:0 20px 60px #000c }
+  .modal h2 { margin:0 0 4px; font-size:15.5px }
+  .modal .why { color:var(--dim); font-size:12.5px; margin-bottom:14px }
+  .change { background:#0b0f14; border:1px solid var(--line); border-radius:8px;
+    padding:11px 13px; margin-bottom:14px; font-size:13px }
+  .change .from { color:var(--dim); text-decoration:line-through; word-break:break-all }
+  .change .arrow { color:var(--dim); margin:4px 0; font-size:12px }
+  .change .to { color:var(--ink); font-weight:600; word-break:break-all }
+  .warn { display:flex; gap:9px; align-items:flex-start; background:#2a1f16;
+    border:1px solid #6b4a2a; border-radius:8px; padding:10px 12px;
+    margin-bottom:16px; font-size:12.5px }
+  .warn b { color:#e3b341 }
+  .modal .actions { display:flex; gap:9px; justify-content:flex-end }
+  .modal button.danger { border-color:#e3b341; color:#e3b341 }
+
+  /* Notes written by hand, edited in place. */
+  .notes { margin-top:10px; border-top:1px solid var(--line); padding-top:9px }
+  .note { display:grid; grid-template-columns:96px 1fr; gap:6px 12px;
+    align-items:start; margin-bottom:7px }
+  .note label { color:var(--dim); font-size:12.5px; padding-top:6px }
+  .note textarea, .note input { width:100%; padding:6px 9px; border-radius:6px;
+    border:1px solid var(--line); background:#0b0f14; color:var(--ink);
+    font:inherit; font-size:12.5px; resize:vertical }
+  .note textarea { min-height:52px }
+  .saved { color:#4ca87a; font-size:11.5px; margin-left:8px }
+
+  /* Thumbnails. In list view a small one sits beside the row; in tile view the
+     picture leads and the text follows. */
+  .row.hasthumb { display:grid; grid-template-columns:72px 1fr; gap:12px;
+    align-items:start }
+  .row.hasthumb .thumb { grid-row:1 / span 99 }
+  .thumb { width:72px; height:72px; border-radius:6px; overflow:hidden;
+    background:#0b0f14; border:1px solid var(--line); display:flex;
+    align-items:center; justify-content:center; cursor:pointer }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block }
+  .thumb .glyph { color:var(--dim); font-size:11px; text-align:center;
+    padding:4px; line-height:1.3 }
+
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr));
+    gap:12px }
+  .tiles .row { display:block; padding:9px }
+  .tiles .thumb { width:100%; height:132px; margin-bottom:8px }
+  .tiles .src { font-size:12px }
+  .tiles .snip, .tiles .ctl { display:none }
+  .tiles .row.hasthumb { grid-template-columns:1fr }
+  .row.h0 { border-left-color:var(--accent) }
+  .row.h1 { border-left-color:var(--hop1) }
+  .row.h2 { border-left-color:var(--hop2) }
+  .src { font-weight:600; word-break:break-all }
+  .snip { color:var(--dim); font-size:12.5px; margin-top:5px; white-space:pre-wrap }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:20px;
+    border:1px solid var(--line); color:var(--dim); margin-right:7px }
+  .tag.h0 { color:var(--accent); border-color:var(--accent) }
+  .tag.h1 { color:var(--hop1); border-color:var(--hop1) }
+  .tag.h2 { color:var(--hop2); border-color:var(--hop2) }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; margin:0 0 14px; font-size:12.5px; color:var(--dim) }
+  .empty { color:var(--dim); padding:24px 0 }
+</style>
+
+<header>
+  <h1>HELIX</h1>
+  <div class="sub">Search finds documents containing your words. Traverse walks outward along shared properties. Click a result to open it, or move a level up or down.</div>
+</header>
+
+<div class="bar">
+  <input type="text" id="q" placeholder="try a narrow word: tiresias, nasm, sqlcipher" autofocus>
+  <button id="btn-search" aria-pressed="false">Search</button>
+  <button id="btn-traverse" class="primary" aria-pressed="true">Traverse</button>
+  <button id="btn-view" title="Switch between a list and a grid of thumbnails">Tiles</button>
+</div>
+
+<div class="wrap">
+  <div class="legend" id="legend" hidden>
+    <span><span class="tag h0">hop 0</span> contains your words</span>
+    <span><span class="tag h1">hop 1</span> reached by a shared property</span>
+    <span><span class="tag h2">hop 2</span> two steps out</span>
+  </div>
+  <div class="note" id="note"></div>
+  <div id="out"><div class="empty">Type a word and press Traverse.</div></div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let mode = "traverse";
+
+  function setMode(next) {
+    mode = next;
+    $("btn-search").setAttribute("aria-pressed", String(next === "search"));
+    $("btn-traverse").setAttribute("aria-pressed", String(next === "traverse"));
+    $("legend").hidden = next !== "traverse";
+    run();
+  }
+
+  let tiles = false;
+  $("btn-view").onclick = () => {
+    tiles = !tiles;
+    $("btn-view").textContent = tiles ? "List" : "Tiles";
+    $("out").classList.toggle("tiles", tiles);
+  };
+
+  $("btn-search").onclick = () => setMode("search");
+  $("btn-traverse").onclick = () => setMode("traverse");
+  $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
+
+  let timer = null;
+  $("q").addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(run, 280);
+  });
+
+  async function run() {
+    const q = $("q").value.trim();
+    const out = $("out");
+    if (!q) {
+      out.innerHTML = '<div class="empty">Type a word and press Traverse.</div>';
+      $("note").textContent = "";
+      return;
+    }
+    const url = mode === "search"
+      ? `/api/search?q=${encodeURIComponent(q)}&limit=40`
+      : `/api/traverse?q=${encodeURIComponent(q)}&limit=40`;
+    try {
+      const data = await (await fetch(url)).json();
+      if (data.error) { out.innerHTML = `<div class="empty">${data.error}</div>`; return; }
+      mode === "search" ? renderSearch(data) : renderTraverse(data);
+      $("out").classList.toggle("tiles", tiles);
+    } catch (err) {
+      out.innerHTML = `<div class="empty">${err}</div>`;
+    }
+  }
+
+  function renderSearch(data) {
+    const hits = data.hits || [];
+    $("note").textContent = `${hits.length} document${hits.length === 1 ? "" : "s"} contain these words.`;
+    $("out").innerHTML = hits.length
+      ? hits.map(h => row({ hop: 0, cid: h.cid, source: h.source, snippet: h.snippet })).join("")
+      : '<div class="empty">Nothing contains that.</div>';
+  }
+
+  function renderTraverse(data) {
+    const nodes = data.nodes || [];
+    const byHop = nodes.reduce((acc, n) => (acc[n.hop] = (acc[n.hop] || 0) + 1, acc), {});
+    const reached = nodes.filter(n => n.hop > 0).length;
+    $("note").textContent = nodes.length
+      ? `${nodes.length} results from ${data.seeds} seeds — `
+        + Object.keys(byHop).sort().map(h => `${byHop[h]} at hop ${h}`).join(", ")
+        + (reached ? `. ${reached} of these do not contain your search term.` : ".")
+      : "";
+    $("out").innerHTML = nodes.length
+      ? nodes.map(row).join("")
+      : '<div class="empty">Nothing found. Try a narrower word.</div>';
+  }
+
+  /* One result. The source opens the real file; the two buttons move a level
+     in each direction. Drill output lands inside the row it came from, so you
+     can see where you are rather than losing the list you started in. */
+  function row(n) {
+    const h = Math.min(n.hop ?? 0, 2);
+    /* A picture is shown as a picture. `loading=lazy` means a hundred results
+       cost one screenful of fetches, not a hundred. Anything too large, or not
+       an image, gets a label instead of a silent gap. */
+    const thumb = n.previewable
+      ? `<div class="thumb" onclick="whole('${esc(n.cid)}')" title="Open">
+           <img src="/api/file?cid=${encodeURIComponent(n.cid)}" loading="lazy"
+                alt="${esc(n.source)}"></div>`
+      : `<div class="thumb" onclick="whole('${esc(n.cid)}')" title="No picture to show">
+           <span class="glyph">${esc(kindGlyph(n.kind))}</span></div>`;
+    return `
+      <div class="row h${h} hasthumb" data-cid="${esc(n.cid)}">
+        ${thumb}
+        ${n.hop !== undefined ? `<span class="tag h${h}">hop ${n.hop}</span>` : ""}
+        <span class="src" onclick="openDoc('${esc(n.cid)}')"
+              title="Open this file">${esc(n.source)}</span>${
+          n.viaNote ? '<span class="kindtag">matched your note</span>' : ""}${
+          n.via ? `<span class="kindtag" title="The shared property that led here">via ${esc(n.via)}</span>` : ""}
+        <div class="snip">${esc(n.snippet)}</div>
+        <div class="ctl">
+          <button onclick="whole('${esc(n.cid)}')">&#9632; The file itself</button>
+          <button onclick="up('${esc(n.cid)}')">&#9650; What it is part of</button>
+          <button onclick="down('${esc(n.cid)}')">&#9660; What it is made of</button>
+          <button onclick="clearDrill('${esc(n.cid)}')">Close</button>
+        </div>
+        <div class="drill" id="d-${esc(n.cid)}" hidden></div>
+      </div>`;
+  }
+
+  const panel = (cid) => document.getElementById(`d-${cid}`);
+
+  function clearDrill(cid) {
+    const el = panel(cid);
+    if (el) { el.hidden = true; el.innerHTML = ""; }
+  }
+
+  async function openDoc(cid) {
+    try {
+      const r = await (await fetch(`/api/open?cid=${encodeURIComponent(cid)}`)).json();
+      if (r.error) { alert(r.error); return; }
+      if (r.revealed) {
+        // Never run something on the user's behalf. Show it instead.
+        show(cid, `<div class="head">This one is runnable, so it was revealed in
+                   its folder rather than opened.</div>`);
+      }
+    } catch (e) { alert(e); }
+  }
+
+  /* THE THING ITSELF, at the top of the descent.
+     An image is shown as the image. A PDF opens in the viewer. Audio and video
+     play. Anything else states its facts. Below that sit the levels: what it
+     belongs to (up) and what it is made of (down). */
+  async function whole(cid) {
+    show(cid, '<div class="head">Loading…</div>');
+    try {
+      const k = await (await fetch(`/api/kind?cid=${encodeURIComponent(cid)}`)).json();
+      if (k.error) return show(cid, `<div class="head">${esc(k.error)}</div>`);
+      const src = `/api/file?cid=${encodeURIComponent(cid)}`;
+      let body = "";
+      if (!k.exists) {
+        body = `<div class="head">This is in the index but no longer on disk.</div>`;
+      } else if (k.kind === "image") {
+        body = `<div class="preview"><img src="${src}" alt="${esc(k.name)}"></div>`;
+      } else if (k.kind === "pdf") {
+        body = `<div class="preview"><embed src="${src}" type="application/pdf"></div>`;
+      } else if (k.kind === "audio") {
+        body = `<div class="preview"><audio controls src="${src}"></audio></div>`;
+      } else if (k.kind === "video") {
+        body = `<div class="preview"><video controls src="${src}"></video></div>`;
+      } else {
+        body = `<div class="head">No inline view for a ${esc(k.kind)} file.
+                Open it to see it.</div>`;
+      }
+      show(cid, `<div class="head">The file itself
+          <span class="kindtag">${esc(k.kind)}</span></div>`
+        + body
+        + `<dl class="facts">
+             <dt>name</dt><dd><span class="editable" title="Click to rename"
+                  onclick="rename('${esc(cid)}', '${esc(k.name)}')">${esc(k.name)}</span></dd>
+             <dt>folder</dt><dd><span class="pathlink" title="Open this folder"
+                  onclick="reveal('${esc(k.folder)}')">${esc(k.folder)}</span></dd>
+             <dt>type</dt><dd>${esc(k.ext || "none")} &middot; ${esc(k.kind)}</dd>
+             <dt>size</dt><dd>${fmtSize(k.size)}</dd>
+             <dt>modified</dt><dd>${k.modified ? new Date(k.modified*1000).toLocaleString() : "unknown"}</dd>
+           </dl>
+           <div class="notes" id="n-${esc(cid)}"></div>
+           <div class="ctl">
+             <button onclick="openDoc('${esc(cid)}')">Open in default app</button>
+             <button onclick="up('${esc(cid)}')">&#9650; What it is part of</button>
+             <button onclick="down('${esc(cid)}')">&#9660; What it is made of</button>
+           </div>`);
+      notes(cid);
+    } catch (e) { show(cid, `<div class="head">${esc(e)}</div>`); }
+  }
+
+  function fmtSize(n) {
+    if (!n) return "unknown";
+    const u = ["B","KB","MB","GB"];
+    let i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return `${v < 10 && i > 0 ? v.toFixed(1) : Math.round(v)} ${u[i]}`;
+  }
+
+  /* UP: the properties this document shares, strongest first, each with the
+     other documents that share it. This is the level above: the groups it
+     belongs to. */
+  async function up(cid) {
+    show(cid, '<div class="head">Loading…</div>');
+    try {
+      const d = await (await fetch(`/api/up?cid=${encodeURIComponent(cid)}`)).json();
+      if (d.error) return show(cid, `<div class="head">${esc(d.error)}</div>`);
+      const lenses = d.lenses || [];
+      if (!lenses.length) return show(cid, '<div class="head">No shared properties.</div>');
+      show(cid, `<div class="head">Part of ${lenses.length} group${lenses.length === 1 ? "" : "s"}:</div>`
+        + lenses.map(l => `
+          <div class="lens">
+            <span class="name${l.lens.startsWith("dir:") ? " islink" : ""}"
+                  ${l.lens.startsWith("dir:")
+                    ? `onclick="reveal('${esc(l.lens.slice(4))}')" title="Open this folder"`
+                    : ""}>${esc(l.lens)}</span>
+            <span class="count">${l.shared === 1 ? "only this one" : l.shared + " documents"}</span>
+            <span>${(l.siblings || []).map(s =>
+              `<span class="sib" onclick="openDoc('${esc(s.cid)}')"
+                     title="${esc(s.source)}">${esc(short(s.source))}</span>`).join("")}</span>
+          </div>`).join(""));
+    } catch (e) { show(cid, `<div class="head">${esc(e)}</div>`); }
+  }
+
+  /* DOWN: the parts this document is made of, split the most structural way
+     the text supports. The split names itself so nothing implies a structure
+     that was not there. */
+  async function down(cid) {
+    show(cid, '<div class="head">Loading…</div>');
+    try {
+      const d = await (await fetch(`/api/down?cid=${encodeURIComponent(cid)}`)).json();
+      if (d.error) return show(cid, `<div class="head">${esc(d.error)}</div>`);
+      if (!d.count) return show(cid, '<div class="head">Nothing below this: it has no separable parts.</div>');
+      show(cid, `<div class="head">${d.count} ${esc(d.kind)}:</div>`
+        + (d.parts || []).map(p => `
+          <div class="part">
+            <div class="lbl">${esc(p.label)}</div>
+            <div class="txt">${esc(p.text)}</div>
+          </div>`).join(""));
+    } catch (e) { show(cid, `<div class="head">${esc(e)}</div>`); }
+  }
+
+  function show(cid, html) {
+    const el = panel(cid);
+    if (!el) return;
+    el.hidden = false;
+    el.innerHTML = html;
+  }
+
+  /* Open Explorer at a folder, or at a file with it selected. */
+  async function reveal(path) {
+    try {
+      const r = await (await fetch(`/api/reveal?path=${encodeURIComponent(path)}`)).json();
+      if (r.error) alert(r.error);
+    } catch (e) { alert(e); }
+  }
+
+  /* VERIFY BEFORE CHANGING A DISK.
+     There is no undo yet, so anything that writes must show exactly what it is
+     about to do and say plainly that it cannot be taken back. Returns a promise
+     so the caller reads as a sequence rather than a callback. */
+  function verifyChange({ title, why, from, to, confirmLabel }) {
+    return new Promise((resolve) => {
+      const veil = document.createElement("div");
+      veil.className = "veil";
+      veil.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+          <h2>${esc(title)}</h2>
+          <div class="why">${esc(why)}</div>
+          <div class="change">
+            <div class="from">${esc(from)}</div>
+            <div class="arrow">&#8595;</div>
+            <div class="to">${esc(to)}</div>
+          </div>
+          <div class="warn">
+            <span>&#9888;</span>
+            <span><b>This cannot be undone.</b> The change is written straight to
+            disk. HELIX has no operation history yet, so there is nothing to
+            reverse it with.</span>
+          </div>
+          <div class="actions">
+            <button data-act="cancel">Cancel</button>
+            <button class="danger" data-act="go">${esc(confirmLabel)}</button>
+          </div>
+        </div>`;
+
+      const done = (answer) => { veil.remove(); document.removeEventListener("keydown", key); resolve(answer); };
+      const key = (e) => { if (e.key === "Escape") done(false); };
+      veil.addEventListener("click", (e) => {
+        if (e.target === veil) return done(false);           // click outside cancels
+        const act = e.target.getAttribute("data-act");
+        if (act) done(act === "go");
+      });
+      document.addEventListener("keydown", key);
+      document.body.appendChild(veil);
+      // Cancel is focused, so a stray Enter does not commit anything.
+      veil.querySelector('[data-act=cancel]').focus();
+    });
+  }
+
+  /* Rename in place. The ledger refuses unsafe names and refuses to overwrite;
+     this asks for the name, then makes the person verify the exact change. */
+  async function rename(cid, current) {
+    const next = prompt("New name for this file:", current);
+    if (next === null || next.trim() === "" || next === current) return;
+
+    const ok = await verifyChange({
+      title: "Rename this file?",
+      why: "The file is renamed on disk, and the index follows it.",
+      from: current,
+      to: next.trim(),
+      confirmLabel: "Rename",
+    });
+    if (!ok) return;
+
+    try {
+      const r = await (await fetch(
+        `/api/rename?cid=${encodeURIComponent(cid)}&name=${encodeURIComponent(next)}`
+      )).json();
+      if (r.error) { alert(r.error); return; }
+      whole(cid);   // redraw from the new truth rather than patching the old
+      run();        // and refresh the list, whose paths just changed
+    } catch (e) { alert(e); }
+  }
+
+  /* NOTES: title, description, comments, tags.
+     Saved to HELIX, never written into the source file, so nothing can corrupt
+     an original. Every word typed here is indexed, so a search finds the file
+     by what you said about it. Tags additionally become groups. */
+  async function notes(cid) {
+    const holder = document.getElementById(`n-${cid}`);
+    if (!holder) return;
+    try {
+      const d = await (await fetch(`/api/meta?cid=${encodeURIComponent(cid)}`)).json();
+      if (d.error) { holder.innerHTML = `<div class="head">${esc(d.error)}</div>`; return; }
+      holder.innerHTML = `<div class="head">Your notes. Saved in HELIX, never written
+        into the file itself. Searchable; tags also group.</div>`
+        + (d.fields || []).map(f => `
+          <div class="note">
+            <label for="f-${esc(cid)}-${esc(f.field)}">${esc(f.label)}</label>
+            <div>
+              ${f.field === "description" || f.field === "comment"
+                ? `<textarea id="f-${esc(cid)}-${esc(f.field)}"
+                     placeholder="${f.field === "tags" ? "comma separated" : ""}"
+                     onblur="saveNote('${esc(cid)}','${esc(f.field)}',this)"
+                     >${esc(f.value)}</textarea>`
+                : `<input id="f-${esc(cid)}-${esc(f.field)}" type="text"
+                     value="${esc(f.value)}"
+                     placeholder="${f.field === "tags" ? "comma separated" : ""}"
+                     onblur="saveNote('${esc(cid)}','${esc(f.field)}',this)">`}
+              <span class="saved" id="s-${esc(cid)}-${esc(f.field)}"></span>
+            </div>
+          </div>`).join("");
+    } catch (e) { holder.innerHTML = `<div class="head">${esc(e)}</div>`; }
+  }
+
+  /* Saves when the field loses focus. No confirmation: this writes a note, not
+     the file, and an edit replaces the previous value rather than adding to it. */
+  async function saveNote(cid, field, el) {
+    const mark = document.getElementById(`s-${cid}-${field}`);
+    try {
+      const r = await (await fetch(
+        `/api/annotate?cid=${encodeURIComponent(cid)}&field=${encodeURIComponent(field)}`
+        + `&value=${encodeURIComponent(el.value)}`)).json();
+      if (r.error) { if (mark) mark.textContent = r.error; return; }
+      if (mark) { mark.textContent = "saved"; setTimeout(() => mark.textContent = "", 1600); }
+    } catch (e) { if (mark) mark.textContent = String(e); }
+  }
+
+  /* A word rather than an icon font: nothing to load, and it says what the
+     thing is instead of hinting at it. */
+  function kindGlyph(kind) {
+    switch (kind) {
+      case "image": return "image";
+      case "pdf": return "PDF";
+      case "document": return "doc";
+      case "spreadsheet": return "sheet";
+      case "presentation": return "slides";
+      case "audio": return "audio";
+      case "video": return "video";
+      case "archive": return "zip";
+      case "program": return "app";
+      default: return "text";
+    }
+  }
+
+  const short = (s) => {
+    const parts = String(s || "").split(/[\/]/);
+    return parts[parts.length - 1] || s;
+  };
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+    c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+  setMode("traverse");
+</script>
