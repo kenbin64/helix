@@ -318,7 +318,9 @@ impl LocalLedger {
 
 	/// Ingest a single file into the ledger as text.
 	pub fn ingest_file(&self, path: impl AsRef<Path>) -> io::Result<LedgerEntry> {
-		let path = path.as_ref();
+		// Stored absolute, for the same reason as `ingest_path`.
+		let resolved = absolute(path.as_ref())?;
+		let path = resolved.as_path();
 		if should_skip_file_path(path) {
 			return Err(io::Error::new(
 				io::ErrorKind::InvalidInput,
@@ -363,7 +365,15 @@ impl LocalLedger {
 
 	/// Ingest one file or every file recursively under a directory.
 	pub fn ingest_path(&self, path: impl AsRef<Path>) -> io::Result<Vec<LedgerEntry>> {
-		let path = path.as_ref();
+		// ABSOLUTE PATHS ONLY.
+		//
+		// Ingesting "." stored every source as ".\decisions\0004.md". Those
+		// resolve only from the folder the ingest ran in, so a server started
+		// anywhere else could not open, reveal or rename a single file, and the
+		// folder library showed up named "." The root is resolved once here,
+		// and everything beneath it inherits an absolute path.
+		let resolved = absolute(path.as_ref())?;
+		let path = resolved.as_path();
 		if path.is_file() {
 			return self.ingest_file(path).map(|e| vec![e]);
 		}
@@ -653,6 +663,30 @@ impl LocalLedger {
 		let rows = stmt.query_map(params![cid], |row| {
 			Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
 		}).map_err(db_err)?;
+		let mut out = Vec::new();
+		for row in rows { out.push(row.map_err(db_err)?); }
+		Ok(out)
+	}
+
+	/// The groups a vault organises itself into: every lens of one kind, with
+	/// how many documents it gathers, largest first.
+	///
+	/// This is what lets a navigation pane offer "Pictures", "Landscape" or
+	/// "Taken 2026-05-21" without anybody creating a folder or moving a file.
+	/// A lens gathering a single document is left out, because a group of one
+	/// organises nothing.
+	pub fn lens_counts(&self, kind: &str, limit: usize) -> io::Result<Vec<(String, usize)>> {
+		let prefix = format!("lens:{kind}:");
+		let mut stmt = self.conn.prepare(
+			"SELECT substr(y, ?1), COUNT(DISTINCT x) AS n \
+			 FROM points WHERE y LIKE ?2 \
+			 GROUP BY y HAVING n > 1 \
+			 ORDER BY n DESC, y LIMIT ?3",
+		).map_err(db_err)?;
+		let rows = stmt.query_map(
+			params![(prefix.len() + 1) as i64, format!("{prefix}%"), limit as i64],
+			|row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize)),
+		).map_err(db_err)?;
 		let mut out = Vec::new();
 		for row in rows { out.push(row.map_err(db_err)?); }
 		Ok(out)
@@ -1073,6 +1107,9 @@ impl LocalLedger {
 		// activated: (x, z, hop)
 		let mut activated: Vec<(String, String, usize)> =
 			seeds.iter().map(|(x, z)| (x.clone(), z.clone(), 0)).collect();
+		// For each result beyond the seeds, the lens that carried the
+		// traversal to it.
+		let mut reached_via: HashMap<String, String> = HashMap::new();
 
 		match mode {
 			TraversalMode::Congregate => {
@@ -1088,17 +1125,24 @@ impl LocalLedger {
 					.map(|(i, _)| format!("?{}", i + 1))
 					.collect::<Vec<_>>()
 					.join(", ");
+				// `via` carries the lens each step actually travelled along.
+				// It used to be reconstructed afterwards as "the most recent
+				// point written to this document", which named an arbitrary
+				// property: measured on a real vault, 42 of 65 related results
+				// came back with no usable reason at all. SQLite returns the
+				// bare `via` from the row holding MIN(hop), so each result
+				// reports the lens of its shortest route.
 				let sql = format!(
-					"WITH RECURSIVE activated(x, hop) AS ( \
-					    SELECT x, 0 FROM content WHERE x IN ({placeholders}) \
+					"WITH RECURSIVE activated(x, hop, via) AS ( \
+					    SELECT x, 0, NULL FROM content WHERE x IN ({placeholders}) \
 					    UNION \
-					    SELECT p2.x, a.hop + 1 \
+					    SELECT p2.x, a.hop + 1, p1.y \
 					    FROM activated a \
-					    JOIN points p1 ON p1.x = a.x \
+					    JOIN points p1 ON p1.x = a.x AND p1.y LIKE 'lens:%' \
 					    JOIN points p2 ON p2.y = p1.y AND p2.x != a.x \
 					    WHERE a.hop < ?{depth_param} \
 					) \
-					SELECT c.x, c.z, MIN(a.hop) AS distance \
+					SELECT c.x, c.z, MIN(a.hop) AS distance, a.via \
 					FROM activated a \
 					JOIN content c ON c.x = a.x \
 					GROUP BY c.x \
@@ -1118,18 +1162,24 @@ impl LocalLedger {
 				params_vec.push(Box::new(limit as i64));
 				let param_refs: Vec<&dyn rusqlite::ToSql> =
 					params_vec.iter().map(|b| b.as_ref()).collect();
-				let cte_rows: Vec<(String, String, usize)> = stmt
+				let cte_rows: Vec<(String, String, usize, Option<String>)> = stmt
 					.query_map(param_refs.as_slice(), |row| {
 						Ok((
 							row.get::<_, String>(0)?,
 							row.get::<_, String>(1)?,
 							row.get::<_, i64>(2)? as usize,
+							row.get::<_, Option<String>>(3)?,
 						))
 					})
 					.map_err(db_err)?
 					.collect::<Result<_, _>>()
 					.map_err(db_err)?;
-				activated = cte_rows;
+				for (x, _, _, via) in &cte_rows {
+					if let Some(via) = via {
+						reached_via.insert(x.clone(), via.clone());
+					}
+				}
+				activated = cte_rows.into_iter().map(|(x, z, hop, _)| (x, z, hop)).collect();
 			}
 			TraversalMode::Bloom => {
 				'bloom: for (seed_x, _, _) in activated.clone() {
@@ -1173,15 +1223,19 @@ impl LocalLedger {
 		// Step 3: build InvokedPointer for each activated (x, z, hop)
 		let mut result = Vec::new();
 		for (x, z, hop) in activated.iter().take(limit) {
-			// Invoking y: most recent pointer to x
-			let y_invoked = self
-				.conn
+			// Invoking y: the lens this result was reached along, when the
+			// traversal recorded one; otherwise the most recent pointer to x.
+			let y_invoked = if let Some(via) = reached_via.get(x) {
+				via.clone()
+			} else {
+				self.conn
 				.query_row(
 					"SELECT y FROM points WHERE x = ?1 ORDER BY timestamp_ms DESC LIMIT 1",
 					params![x],
 					|row| row.get::<_, String>(0),
 				)
-				.unwrap_or_else(|_| x.clone());
+				.unwrap_or_else(|_| x.clone())
+			};
 
 			// Full y[]: all dormant pointers for this x
 			let mut pot_stmt = self.conn.prepare(
@@ -1495,6 +1549,23 @@ fn should_skip_file_path(path: &Path) -> bool {
 		.unwrap_or(false)
 }
 
+/// An absolute path, without Windows' `\\?\` verbatim prefix.
+///
+/// `fs::canonicalize` returns `\\?\C:\Users\...` on Windows. That prefix is
+/// correct but leaks into every displayed path and every lens, and Explorer does
+/// not accept it on the command line, so it is removed here.
+fn absolute(path: &Path) -> io::Result<PathBuf> {
+	let canonical = fs::canonicalize(path)?;
+	let text = canonical.to_string_lossy();
+	if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+		return Ok(PathBuf::from(format!(r"\\{rest}")));
+	}
+	if let Some(rest) = text.strip_prefix(r"\\?\") {
+		return Ok(PathBuf::from(rest));
+	}
+	Ok(canonical)
+}
+
 /// Read at most `limit` bytes from the start of a file. Headers are all the
 /// metadata readers need, and a forty-megabyte photograph should not be loaded
 /// to learn that it is landscape.
@@ -1696,6 +1767,94 @@ mod tests {
 		// Clearing it removes it entirely.
 		ledger.annotate(&entry.cid, "title", "").expect("clear");
 		assert!(ledger.annotations(&entry.cid).expect("after clear").is_empty());
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn every_related_result_names_the_property_that_connected_it() {
+		// One note mentions a word; another shares only its folder. The second
+		// is related, and must say WHY: an arbitrary pointer is not a reason.
+		let root = temp_dir("via");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("seed.txt"), "palladium lattice notes").expect("seed");
+		fs::write(source.join("neighbour.txt"), "unrelated wording entirely").expect("neighbour");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		ledger.ingest_path(&source).expect("ingest");
+
+		let nodes = ledger.traverse("palladium", 2, TraversalMode::Congregate, 20)
+			.expect("traverse");
+		let related: Vec<_> = nodes.iter().filter(|n| n.hop > 0).collect();
+		assert!(!related.is_empty(), "the neighbour is reached through its folder");
+
+		for n in related {
+			assert!(n.y_invoked.starts_with("lens:"),
+				"hop {} result gave {:?} instead of the lens it travelled along",
+				n.hop, n.y_invoked);
+			let own = ledger.lenses_for(&n.x).expect("lenses");
+			assert!(own.iter().any(|(y, _)| *y == n.y_invoked),
+				"the reason must be a property this result actually carries");
+		}
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn a_relative_ingest_stores_absolute_paths() {
+		// A source stored as ".\notes.txt" can only be opened from the folder
+		// the ingest ran in. It must be usable from anywhere.
+		let root = temp_dir("absolute");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		fs::write(source.join("notes.txt"), "absolute path check").expect("write");
+
+		fs::create_dir_all(source.join("sub")).expect("make sub");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		// A path that names the right folder without being in normal form. The
+		// working directory is not changed, because tests share it and run in
+		// parallel.
+		let roundabout = source.join("sub").join("..").join(".");
+		let entries = ledger.ingest_path(&roundabout).expect("ingest");
+
+		assert_eq!(entries.len(), 1);
+		let stored = &entries[0].source;
+		assert!(Path::new(stored).is_absolute(), "stored {stored:?}");
+		assert!(!stored.starts_with(r"\?\"), "no verbatim prefix leaks out: {stored:?}");
+		assert!(Path::new(stored).exists(), "the stored path opens from anywhere");
+
+		let lenses = ledger.lenses_for(&entries[0].cid).expect("lenses");
+		assert!(!lenses.iter().any(|(y, _)| y.ends_with("/.") || y.contains("/../") || y == "lens:dir:."),
+			"no folder library named with . or ..: {lenses:?}");
+		assert!(!stored.contains(r"\..\") && !stored.contains(r"\.\"),
+			"the stored path is in normal form: {stored:?}");
+
+		let _ = fs::remove_dir_all(root);
+	}
+
+	#[test]
+	fn a_vault_offers_its_own_groups_without_folders() {
+		let root = temp_dir("groups");
+		let source = root.join("source");
+		fs::create_dir_all(&source).expect("make dir");
+		for name in ["a.png", "b.png", "c.png"] {
+			fs::write(source.join(name), [137, 80, 78, 71, 13, 10, 26, 10]).expect("png");
+		}
+		fs::write(source.join("notes.txt"), "plain text").expect("txt");
+
+		let ledger = LocalLedger::open(root.join("vault")).expect("open");
+		ledger.ingest_path(&source).expect("ingest");
+
+		let kinds = ledger.lens_counts("kind", 10).expect("kinds");
+		assert_eq!(kinds, vec![("image".to_string(), 3)],
+			"three pictures make a Pictures group; the text file is not a kind group of one");
+
+		let exts = ledger.lens_counts("ext", 10).expect("exts");
+		assert!(exts.iter().any(|(n, c)| n == "png" && *c == 3));
+		assert!(!exts.iter().any(|(n, _)| n == "txt"),
+			"a group of one organises nothing, so it is left out");
 
 		let _ = fs::remove_dir_all(root);
 	}
