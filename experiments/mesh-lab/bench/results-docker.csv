@@ -1,0 +1,13 @@
+scenario,side,nodes,samples,success_pct,avg_hops,p50_hops,p95_hops,p99_hops,avg_estimated_link_ms,measured_ops_per_sec,max_neighbor_degree,detail
+greedy,2,16,5000,100.000,1.923,2,4,5,5.223181,17295651.873,6,build_ms=0.190;route_ms=0.289
+shortest_hop,2,16,5000,100.000,1.560,2,2,3,4.213100,4711505.119,6,build_ms=0.190;route_ms=1.061
+greedy,3,54,5000,100.000,3.904,4,8,10,10.222820,12780271.351,6,build_ms=0.566;route_ms=0.391
+shortest_hop,3,54,5000,100.000,2.331,2,3,4,6.202334,3152267.111,6,build_ms=0.566;route_ms=1.586
+greedy,4,128,5000,100.000,6.548,6,13,16,17.786973,8867952.638,6,build_ms=1.325;route_ms=0.564
+shortest_hop,4,128,5000,100.000,2.906,3,4,4,7.668465,698271.164,6,build_ms=1.325;route_ms=7.161
+greedy,5,250,5000,100.000,9.331,9,18,21,24.876325,7358221.783,6,build_ms=2.492;route_ms=0.680
+shortest_hop,5,250,5000,100.000,3.335,3,4,5,9.032704,394405.220,6,build_ms=2.492;route_ms=12.677
+greedy,6,432,5000,100.000,12.667,12,25,30,33.839834,5284127.538,6,build_ms=4.647;route_ms=0.946
+shortest_hop,6,432,5000,100.000,3.680,4,5,5,9.782532,224696.248,6,build_ms=4.647;route_ms=22.252
+storage,4,128,8,100.000,0,0,0,0,0,502.676,6,put_mib_s=154.583;get_mib_s=799.426;amplification=3.000x
+heal,4,128,1,100,0,0,0,0,0,0,6,chunks=2;bytes=65552;ms=0.348
